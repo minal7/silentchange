@@ -1,0 +1,23 @@
+WEBVTT
+
+00:00.000 --> 00:05.000
+SilentChange: business-rule evidence.
+An edited walkthrough of a controlled example.
+
+00:05.000 --> 00:11.000
+The seeded checkout change breaks 3 of 16 scenarios.
+
+00:11.000 --> 00:18.000
+A $270 basket gains $15 shipping.
+Expected $0. Baseline $0. Candidate $15.
+
+00:18.000 --> 00:24.000
+The safe control preserves all 16 scenarios
+under the same contract.
+
+00:24.000 --> 00:29.000
+Export the actual evidence as a standalone HTML report.
+
+00:29.000 --> 00:32.000
+Compare code against explicit business rules.
+Inspect the values. Keep the evidence.
