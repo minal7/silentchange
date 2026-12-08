@@ -1,0 +1,123 @@
+name: Verify SilentChange
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22', '24', '26']
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Test engine, adapters, exports, and CLI
+        run: npm test
+      - name: Verify the installed CLI package without a registry
+        run: npm run test:package
+      - name: Package downloadable source
+        run: npm run package:source
+      - name: Build and type-check the app
+        run: npm run build
+      - name: Passing comparison exits zero
+        run: node cli/silentchange.mjs --fixture safe-refactor --out "$RUNNER_TEMP/silentchange-passing.json"
+      - name: Seeded regression exits one and preserves evidence
+        shell: bash
+        run: |
+          if node cli/silentchange.mjs --fixture checkout-redesign --out "$RUNNER_TEMP/silentchange-regression.json"; then
+            echo "Expected the controlled regression to exit with status 1."
+            exit 1
+          else
+            comparison_status=$?
+            test "$comparison_status" -eq 1
+          fi
+          test -s "$RUNNER_TEMP/silentchange-regression.json"
+
+  action:
+    name: Composite action
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Passing adapter comparison
+        id: passing
+        uses: ./
+        with:
+          baseline: examples/baseline.mjs
+          candidate: examples/baseline.mjs
+          contract: examples/contract.json
+          report-directory: action-passing
+      - name: Controlled regression blocks the action
+        id: regression
+        continue-on-error: true
+        uses: ./
+        with:
+          baseline: examples/baseline.mjs
+          candidate: examples/candidate.mjs
+          contract: examples/contract.json
+          report-directory: action-regression
+      - name: Missing required input fails explicitly
+        id: invalid
+        continue-on-error: true
+        uses: ./
+        with:
+          candidate: examples/candidate.mjs
+          contract: examples/contract.json
+          report-directory: action-invalid
+      - name: Verify action outputs and gate outcomes
+        env:
+          PASS_STATUS: ${{ steps.passing.outputs.status }}
+          PASS_CODE: ${{ steps.passing.outputs.exit-code }}
+          REGRESSION_STATUS: ${{ steps.regression.outputs.status }}
+          REGRESSION_CODE: ${{ steps.regression.outputs.exit-code }}
+          REGRESSION_OUTCOME: ${{ steps.regression.outcome }}
+          INVALID_STATUS: ${{ steps.invalid.outputs.status }}
+          INVALID_CODE: ${{ steps.invalid.outputs.exit-code }}
+          INVALID_OUTCOME: ${{ steps.invalid.outcome }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          assert.equal(process.env.PASS_STATUS, 'passed');
+          assert.equal(process.env.PASS_CODE, '0');
+          assert.equal(process.env.REGRESSION_STATUS, 'findings');
+          assert.equal(process.env.REGRESSION_CODE, '1');
+          assert.equal(process.env.REGRESSION_OUTCOME, 'failure');
+          assert.equal(process.env.INVALID_STATUS, 'error');
+          assert.equal(process.env.INVALID_CODE, '2');
+          assert.equal(process.env.INVALID_OUTCOME, 'failure');
+          JS
+      - name: Preserve action evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: silentchange-action-evidence
+          path: |
+            action-passing/
+            action-regression/
+          if-no-files-found: error
+          retention-days: 7
