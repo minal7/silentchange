@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 — public beta
+## 0.1.0 — beta (unreleased)
 
 ### Added
 
@@ -15,7 +15,21 @@
 - A dependency-free Node CLI for built-in fixtures and trusted local baseline/candidate adapters, with per-scenario processes and timeouts.
 - A reusable GitHub Action that writes evidence reports, exposes outcome outputs, and fails on findings or execution errors according to its documented policy.
 - Runnable source packaging, offline CLI-package checks, contributor guidance, a security policy, and a reproducible demo script.
-- A configured Node 22/24/26 CI matrix; remote execution results must be checked separately.
+- An edited walkthrough from actual app captures, with MP4/GIF previews, a poster, a social-preview image, and WebVTT caption support; the controlled fixture and editorial timing are documented in [the media guide](docs/MEDIA.md).
+- A polished README with visual previews, a clear local quick start, and paths to the demo, CLI, reusable Action, and contribution guide.
+- Business-rule, bug, and feature issue templates and a focused pull-request template that ask for reproducible evidence, passing controls, and explicit coverage.
+- Source downloads that include the complete launch-media set and captions, enforce size limits, and preserve the previous archive when packaging fails.
+
+### Verified revision
+
+[GitHub Actions run 48171178890](https://github.com/minal7/silentchange/actions/runs/48171178890)
+passed the Node 22, 24, and 26 jobs and the composite-action job for the initial
+application, engine, CLI, and Action commit
+[`570130ae356f137242a12a73ed1150732763b706`](https://github.com/minal7/silentchange/commit/570130ae356f137242a12a73ed1150732763b706).
+The reusable Action guide includes that reviewed commit pin. Later launch-media,
+documentation, packaging, and code revisions must be checked against their own
+workflow results before being described as verified. These notes do not assert
+that a public release or version tag already exists.
 
 ### Beta scope
 

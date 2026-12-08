@@ -54,6 +54,10 @@ For Action changes, exercise the runner and its input/output paths, preserve the
 
 Explain the user-visible problem, the resulting behavior, and the verification performed. Use synthetic or deliberately public data in fixtures, reports, screenshots, and test output. Open a focused issue before building a large new domain or integration so the input schema and product scope can be discussed.
 
+### Share a business rule
+
+Use the [business rule example template](https://github.com/minal7/silentchange/issues/new?template=business_rule.md) to contribute one synthetic input, the independently expected output, and the boundary that matters. Explain the intended policy in plain language; do not derive the expectation from the candidate's output. A complete contract or adapter is optional, and a nearby passing control is helpful. The template includes a small cart example you can replace.
+
 ## Evidence requirements
 
 1. **Keep expectations independent.** Do not produce expected values by calling the candidate being tested.
