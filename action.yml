@@ -1,0 +1,86 @@
+name: SilentChange
+description: Compare explicit local adapters against an independent storefront contract and preserve the evidence.
+author: SilentChange contributors
+branding:
+  icon: eye
+  color: orange
+inputs:
+  baseline:
+    description: Baseline adapter module, relative to the checked-out repository.
+    required: true
+  candidate:
+    description: Candidate adapter module, relative to the checked-out repository.
+    required: true
+  contract:
+    description: Independent JSON contract, relative to the checked-out repository.
+    required: true
+  report-directory:
+    description: Repository-relative directory for new evidence.json, report.html, and report.md files.
+    required: false
+    default: silentchange-report
+  timeout:
+    description: Timeout per adapter scenario in milliseconds, from 50 to 60000.
+    required: false
+    default: '5000'
+  fail-on-findings:
+    description: Fail for regressions or baseline drift. Execution and configuration errors always fail.
+    required: false
+    default: 'true'
+outputs:
+  status:
+    description: passed, findings, or error.
+    value: ${{ steps.compare.outputs.status }}
+  exit-code:
+    description: 'CLI outcome: 0 passed, 1 regressions or baseline drift, 2 execution or configuration error.'
+    value: ${{ steps.compare.outputs.exit-code }}
+  report-path:
+    description: Repository-relative JSON report path; empty when no valid report was produced.
+    value: ${{ steps.compare.outputs.report-path }}
+  html-path:
+    description: Repository-relative standalone HTML report path.
+    value: ${{ steps.compare.outputs.html-path }}
+  markdown-path:
+    description: Repository-relative Markdown report path.
+    value: ${{ steps.compare.outputs.markdown-path }}
+  artifact-path:
+    description: Repository-relative directory containing the generated reports.
+    value: ${{ steps.compare.outputs.artifact-path }}
+  total:
+    description: Number of executed scenarios.
+    value: ${{ steps.compare.outputs.total }}
+  regressions:
+    description: Number of regressions.
+    value: ${{ steps.compare.outputs.regressions }}
+  baseline-drift:
+    description: Number of scenarios where both versions violate the contract.
+    value: ${{ steps.compare.outputs.baseline-drift }}
+  errors:
+    description: Number of scenario execution errors.
+    value: ${{ steps.compare.outputs.errors }}
+runs:
+  using: composite
+  steps:
+    - name: Set up the comparison runtime
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: '24'
+        package-manager-cache: false
+    - name: Run comparison and preserve evidence
+      id: compare
+      shell: bash
+      env:
+        SILENTCHANGE_ACTION_PATH: ${{ github.action_path }}
+        SILENTCHANGE_BASELINE: ${{ inputs.baseline }}
+        SILENTCHANGE_CANDIDATE: ${{ inputs.candidate }}
+        SILENTCHANGE_CONTRACT: ${{ inputs.contract }}
+        SILENTCHANGE_REPORT_DIRECTORY: ${{ inputs.report-directory }}
+        SILENTCHANGE_TIMEOUT: ${{ inputs.timeout }}
+        SILENTCHANGE_FAIL_ON_FINDINGS: ${{ inputs.fail-on-findings }}
+      run: node "$SILENTCHANGE_ACTION_PATH/scripts/github-action.mjs"
+    - name: Apply comparison outcome
+      shell: bash
+      env:
+        SILENTCHANGE_ACTION_PATH: ${{ github.action_path }}
+        SILENTCHANGE_EXIT_CODE: ${{ steps.compare.outputs.exit-code }}
+        SILENTCHANGE_FAIL_ON_FINDINGS: ${{ inputs.fail-on-findings }}
+      run: node "$SILENTCHANGE_ACTION_PATH/scripts/github-action.mjs" --gate

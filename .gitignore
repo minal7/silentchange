@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+.env
+.env.*
+!.env.example
+.openai/install-state.json
+.openai/workflow-state.json
+.openai/*.local.json
+reports/
