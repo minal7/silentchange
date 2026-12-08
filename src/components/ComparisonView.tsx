@@ -1,0 +1,869 @@
+import { useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  BookOpen,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
+  Download,
+  FileJson,
+  FileText,
+  GitBranch,
+  History,
+  Search,
+  ShieldCheck,
+  Upload,
+  Code2,
+  Check,
+  AlertTriangle,
+  Fingerprint,
+  SlidersHorizontal,
+  ListFilter,
+  X,
+  Loader2,
+} from 'lucide-react';
+import type {
+  ComparisonReport,
+  ScenarioResult,
+  ResultStatus,
+  Contract,
+  Fixture,
+} from '../../core/types';
+import { FIXTURES } from '../../core/index.mjs';
+import { reportToHtml, reportToMarkdown } from '../../core/export.mjs';
+import {
+  dateLabel,
+  downloadFile,
+  headline,
+  humanKey,
+  readableValue,
+  simpleInput,
+} from '../lib';
+import { CategoryIcon, EmptyState, Modal, Status } from './UI';
+
+type Filter = 'all' | ResultStatus;
+const priority: Record<ResultStatus, number> = {
+  error: 0,
+  regression: 1,
+  'baseline-drift': 2,
+  fixed: 3,
+  pass: 4,
+};
+
+export function ComparisonView({
+  report,
+  reports,
+  onSelect,
+  onImport,
+  onGuide,
+  onNew,
+  onNotify,
+  showIntro,
+  onDismissIntro,
+}: {
+  report: ComparisonReport;
+  reports: ComparisonReport[];
+  onSelect: (id: string) => void;
+  onImport: () => void;
+  onGuide: () => void;
+  onNew: () => void;
+  onNotify: (msg: string) => void;
+  showIntro: boolean;
+  onDismissIntro: () => void;
+}) {
+  const [filter, setFilter] = useState<Filter>('all');
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(0);
+  const [detail, setDetail] = useState<ScenarioResult | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const filtered = useMemo(
+    () =>
+      [...report.results]
+        .sort((a, b) => priority[a.status] - priority[b.status])
+        .filter(
+          (r) =>
+            (filter === 'all' || r.status === filter) &&
+            `${r.name} ${r.category} ${r.description}`
+              .toLowerCase()
+              .includes(query.toLowerCase())
+        ),
+    [report, filter, query]
+  );
+  const pageCount = Math.max(1, Math.ceil(filtered.length / 6));
+  const currentPage = Math.min(page, pageCount - 1);
+  const visible = filtered.slice(currentPage * 6, currentPage * 6 + 6);
+  const summary = report.summary;
+  const imported =
+    Boolean(report.provenance.importedAt) ||
+    report.provenance.kind === 'local-adapter';
+  const experiment = !imported && report.fixtureId === null;
+  const provenanceLabel = imported
+    ? 'Imported evidence'
+    : experiment
+      ? 'Policy experiment'
+      : 'Controlled example';
+  const needsReview =
+    summary.regressions + summary.baselineDrift + summary.errors;
+  function changeFilter(value: Filter) {
+    setFilter(value);
+    setPage(0);
+  }
+  async function exportReport(format: 'json' | 'markdown' | 'html') {
+    setExporting(true);
+    try {
+      const name = `silentchange-${report.id}`;
+      if (format === 'json')
+        downloadFile(`${name}.json`, JSON.stringify(report, null, 2));
+      if (format === 'markdown')
+        downloadFile(
+          `${name}.md`,
+          await reportToMarkdown(report),
+          'text/markdown'
+        );
+      if (format === 'html')
+        downloadFile(`${name}.html`, await reportToHtml(report), 'text/html');
+      setExportOpen(false);
+      onNotify(
+        `Complete ${format === 'html' ? 'HTML' : format === 'json' ? 'JSON' : 'Markdown'} report downloaded.`
+      );
+    } catch (error) {
+      onNotify(
+        error instanceof Error
+          ? error.message
+          : 'The report could not be exported.'
+      );
+    } finally {
+      setExporting(false);
+    }
+  }
+  return (
+    <>
+      <section className="page-heading">
+        <div>
+          <h1>Changes, without surprises.</h1>
+          <p>Compare what your code does with what your business promises.</p>
+        </div>
+        <button className="button primary" onClick={onNew}>
+          <span className="plus">+</span>New comparison
+        </button>
+      </section>
+      {showIntro && (
+        <section className="onboarding-note" aria-label="Getting started">
+          <span className="onboarding-icon">
+            <BookOpen size={20} />
+          </span>
+          <div>
+            <h2>Start with one finding.</h2>
+            <p>
+              This example includes deliberate policy changes. See the input,
+              the promise, and what changed.
+            </p>
+          </div>
+          <button
+            className="button secondary"
+            onClick={() => {
+              const first = report.results.find(
+                (result) => result.status === 'regression'
+              );
+              if (first) setDetail(first);
+              else onGuide();
+              onDismissIntro();
+            }}
+          >
+            Explore the evidence
+          </button>
+          <button
+            className="icon-button"
+            aria-label="Dismiss getting started"
+            onClick={onDismissIntro}
+          >
+            <X size={17} />
+          </button>
+        </section>
+      )}
+      <section className="report-panel" aria-label="Comparison report">
+        <div className="report-heading">
+          <div>
+            <div className="report-title-line">
+              <h2>{report.title}</h2>
+              <span className="provenance-badge">{provenanceLabel}</span>
+            </div>
+            <p>
+              {imported
+                ? 'User-supplied evidence, imported for review. Execution is not authenticated.'
+                : report.fixtureId === 'safe-refactor'
+                  ? 'A layout refresh with no policy changes, checked against your contract.'
+                  : report.fixtureId === 'checkout-redesign'
+                    ? 'A visual refresh with three seeded behavior changes.'
+                    : report.provenance.description}
+            </p>
+          </div>
+          <div className="report-tools">
+            <button
+              className="icon-button history-button"
+              title="Comparison history"
+              aria-label="Comparison history"
+              onClick={() => setHistoryOpen(true)}
+            >
+              <History size={18} />
+            </button>
+            <button
+              className="button secondary"
+              aria-label="Export report"
+              onClick={() => setExportOpen(true)}
+            >
+              <Download size={16} />
+              Export report
+            </button>
+          </div>
+        </div>
+        <div className="revision-line">
+          <span>
+            <GitBranch size={16} />
+            {report.baseline.label}
+          </span>
+          <ArrowRight size={17} className="revision-arrow" />
+          <span>
+            <GitBranch size={16} />
+            {report.candidate.label}
+          </span>
+          <span className="contract-version" title={report.contractHash}>
+            <ShieldCheck size={14} />
+            Contract v{report.contract.version}
+          </span>
+        </div>
+        <div className="summary-strip">
+          <div>
+            <strong>{summary.total}</strong>
+            <span>Checks</span>
+          </div>
+          <div className={needsReview ? 'tone-danger' : 'tone-success'}>
+            <strong>{summary.regressions}</strong>
+            <span>Regressions</span>
+          </div>
+          <div className="tone-success">
+            <strong>{summary.passed}</strong>
+            <span>Preserved</span>
+          </div>
+          <div>
+            <strong>{report.contract.rules.length}</strong>
+            <span>Business rules</span>
+          </div>
+        </div>
+        {(summary.baselineDrift > 0 ||
+          summary.errors > 0 ||
+          summary.fixed > 0) && (
+          <div className="run-notice">
+            <AlertTriangle size={17} />
+            <span>
+              {summary.baselineDrift > 0 &&
+                `${summary.baselineDrift} ${summary.baselineDrift === 1 ? 'check already fails' : 'checks already fail'} in the original version. `}
+              {summary.errors > 0 &&
+                `${summary.errors} ${summary.errors === 1 ? 'check' : 'checks'} could not complete. `}
+              {summary.fixed > 0 &&
+                `${summary.fixed} existing ${summary.fixed === 1 ? 'failure is' : 'failures are'} fixed by the update. `}
+              Open a finding for the full evidence.
+            </span>
+          </div>
+        )}
+        <div className="table-toolbar">
+          <div
+            className="filter-tabs"
+            role="group"
+            aria-label="Filter comparison checks"
+          >
+            <button
+              className={filter === 'all' ? 'selected' : ''}
+              aria-pressed={filter === 'all'}
+              onClick={() => changeFilter('all')}
+            >
+              All checks<span>{summary.total}</span>
+            </button>
+            <button
+              className={filter === 'regression' ? 'selected' : ''}
+              aria-pressed={filter === 'regression'}
+              onClick={() => changeFilter('regression')}
+            >
+              Regressions<span>{summary.regressions}</span>
+            </button>
+            <button
+              className={filter === 'pass' ? 'selected' : ''}
+              aria-pressed={filter === 'pass'}
+              onClick={() => changeFilter('pass')}
+            >
+              Preserved<span>{summary.passed}</span>
+            </button>
+            {summary.baselineDrift > 0 && (
+              <button
+                className={filter === 'baseline-drift' ? 'selected' : ''}
+                aria-pressed={filter === 'baseline-drift'}
+                onClick={() => changeFilter('baseline-drift')}
+              >
+                Baseline drift<span>{summary.baselineDrift}</span>
+              </button>
+            )}
+            {summary.errors > 0 && (
+              <button
+                className={filter === 'error' ? 'selected' : ''}
+                aria-pressed={filter === 'error'}
+                onClick={() => changeFilter('error')}
+              >
+                Errors<span>{summary.errors}</span>
+              </button>
+            )}
+            {summary.fixed > 0 && (
+              <button
+                className={filter === 'fixed' ? 'selected' : ''}
+                aria-pressed={filter === 'fixed'}
+                onClick={() => changeFilter('fixed')}
+              >
+                Fixed<span>{summary.fixed}</span>
+              </button>
+            )}
+          </div>
+          <label className="search-control">
+            <Search size={16} />
+            <input
+              type="search"
+              aria-label="Search checks"
+              placeholder="Search checks…"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(0);
+              }}
+            />
+            <kbd>/</kbd>
+          </label>
+        </div>
+        <div className="checks-table-wrap">
+          <table className="checks-table">
+            <thead>
+              <tr>
+                <th scope="col">Check</th>
+                <th scope="col">Expected</th>
+                <th scope="col">Before</th>
+                <th scope="col">After</th>
+                <th scope="col">Result</th>
+                <th scope="col">
+                  <span className="sr-only">Inspect</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((result) => (
+                <tr
+                  key={result.id}
+                  className={
+                    result.status === 'regression' ? 'regression-row' : ''
+                  }
+                >
+                  <td>
+                    <button
+                      className="check-name"
+                      onClick={() => setDetail(result)}
+                    >
+                      <span className="category-icon">
+                        <CategoryIcon category={result.category} />
+                      </span>
+                      <span>
+                        <strong>{result.name}</strong>
+                        <small>{result.category}</small>
+                      </span>
+                    </button>
+                  </td>
+                  <td data-label="Expected">{headline(result, 'expected')}</td>
+                  <td data-label="Before">{headline(result, 'baseline')}</td>
+                  <td
+                    data-label="After"
+                    className={
+                      result.status === 'regression' ? 'changed-value' : ''
+                    }
+                  >
+                    {headline(result, 'candidate')}
+                  </td>
+                  <td className="status-cell">
+                    <Status status={result.status} />
+                  </td>
+                  <td className="inspect-cell">
+                    <button
+                      className="icon-button"
+                      onClick={() => setDetail(result)}
+                      aria-label={`Inspect ${result.name}`}
+                    >
+                      <ChevronRight size={17} />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {filtered.length === 0 && (
+            <EmptyState
+              icon={<ListFilter size={23} />}
+              title="No matching checks"
+            >
+              <p>Try another search or return to all checks.</p>
+              <button
+                className="button secondary"
+                onClick={() => {
+                  setQuery('');
+                  changeFilter('all');
+                }}
+              >
+                Show all checks
+              </button>
+            </EmptyState>
+          )}
+        </div>
+        <div className="table-footer">
+          <p>
+            Every finding includes the input, expected result, and actual
+            outputs.
+          </p>
+          <div className="pagination">
+            <span>
+              {filtered.length ? currentPage * 6 + 1 : 0}–
+              {Math.min((currentPage + 1) * 6, filtered.length)} of{' '}
+              {filtered.length}
+            </span>
+            <button
+              className="icon-button"
+              disabled={currentPage === 0}
+              aria-label="Previous checks"
+              onClick={() => setPage((p) => p - 1)}
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <button
+              className="icon-button"
+              disabled={currentPage + 1 >= pageCount}
+              aria-label="Next checks"
+              onClick={() => setPage((p) => p + 1)}
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+        </div>
+        <div className="import-callout">
+          <BookOpen size={23} strokeWidth={1.5} />
+          <div>
+            <h3>Bring your own comparison</h3>
+            <p>Run the local CLI, then import your evidence.</p>
+          </div>
+          <button className="button secondary" onClick={onImport}>
+            <Upload size={16} />
+            Import report
+          </button>
+        </div>
+      </section>
+      <div className="report-footnote">
+        <span>
+          <Clock3 size={13} />
+          Checked {dateLabel(report.createdAt)}
+        </span>
+        <button onClick={onGuide}>How SilentChange verifies behavior</button>
+      </div>
+      {detail && (
+        <EvidenceModal
+          report={report}
+          result={detail}
+          onClose={() => setDetail(null)}
+        />
+      )}
+      {exportOpen && (
+        <Modal
+          title="Take the evidence with you."
+          subtitle="Every export includes all checks and the contract used for this run."
+          onClose={() => {
+            if (!exporting) setExportOpen(false);
+          }}
+          closeDisabled={exporting}
+        >
+          <div className="export-options" aria-busy={exporting}>
+            <button
+              disabled={exporting}
+              onClick={() => {
+                void exportReport('html');
+              }}
+            >
+              <Code2 size={22} />
+              <span>
+                <strong>Standalone HTML</strong>
+                <small>
+                  A complete, readable report. Opens in any browser.
+                </small>
+              </span>
+              <Download size={17} />
+            </button>
+            <button
+              disabled={exporting}
+              onClick={() => {
+                void exportReport('markdown');
+              }}
+            >
+              <FileText size={22} />
+              <span>
+                <strong>Markdown summary</strong>
+                <small>Ready for a pull request, issue, or review.</small>
+              </span>
+              <Download size={17} />
+            </button>
+            <button
+              disabled={exporting}
+              onClick={() => {
+                void exportReport('json');
+              }}
+            >
+              <FileJson size={22} />
+              <span>
+                <strong>JSON evidence</strong>
+                <small>
+                  Full inputs and outputs. Import it into SilentChange later.
+                </small>
+              </span>
+              <Download size={17} />
+            </button>
+          </div>
+          <p className="modal-note">
+            Review report contents before sharing. Exports may include your
+            code’s inputs, outputs, and local paths.
+          </p>
+        </Modal>
+      )}
+      {historyOpen && (
+        <Modal
+          title="Your comparisons"
+          subtitle="The latest 30 reports are kept in this browser."
+          onClose={() => setHistoryOpen(false)}
+        >
+          <div className="history-list">
+            {reports.map((item) => (
+              <button
+                key={item.id}
+                className={item.id === report.id ? 'active' : ''}
+                onClick={() => {
+                  onSelect(item.id);
+                  setHistoryOpen(false);
+                  setFilter('all');
+                  setQuery('');
+                  setPage(0);
+                }}
+              >
+                <span
+                  className={`history-symbol ${item.summary.regressions || item.summary.errors || item.summary.baselineDrift ? 'danger' : 'success'}`}
+                >
+                  {item.summary.regressions ||
+                  item.summary.errors ||
+                  item.summary.baselineDrift ? (
+                    <AlertTriangle size={18} />
+                  ) : (
+                    <Check size={18} />
+                  )}
+                </span>
+                <span>
+                  <strong>{item.title}</strong>
+                  <small>
+                    {dateLabel(item.createdAt)} · Contract v
+                    {item.contract.version}
+                  </small>
+                </span>
+                <span className="history-count">
+                  {item.summary.regressions +
+                    item.summary.baselineDrift +
+                    item.summary.errors >
+                  0
+                    ? `${item.summary.regressions + item.summary.baselineDrift + item.summary.errors} to review`
+                    : `${item.summary.total} checks clear`}
+                </span>
+                <ChevronRight size={17} />
+              </button>
+            ))}
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function EvidenceModal({
+  report,
+  result,
+  onClose,
+}: {
+  report: ComparisonReport;
+  result: ScenarioResult;
+  onClose: () => void;
+}) {
+  const keys = [
+    ...new Set([
+      ...Object.keys(result.expected),
+      ...Object.keys(result.baseline ?? {}),
+      ...Object.keys(result.candidate ?? {}),
+    ]),
+  ];
+  const rule = report.contract.rules.find((item) => item.id === result.ruleId)!;
+  return (
+    <Modal
+      title={result.name}
+      subtitle={result.description}
+      onClose={onClose}
+      wide
+    >
+      <div className="evidence-body">
+        <div className="evidence-status">
+          <Status status={result.status} />
+          <span className="severity">{result.severity} impact</span>
+          <span className="provenance-badge">
+            {report.provenance.importedAt ||
+            report.provenance.kind === 'local-adapter'
+              ? 'Imported evidence'
+              : report.fixtureId
+                ? 'Seeded fixture'
+                : 'Policy experiment'}
+          </span>
+        </div>
+        <section className="evidence-contract">
+          <span className="section-label">The business promise</span>
+          <h3>{rule.title}</h3>
+          <p>{rule.description}</p>
+          <small>
+            <ShieldCheck size={13} />
+            Frozen with contract v{report.contract.version}
+          </small>
+        </section>
+        <section>
+          <span className="section-label">Test input</span>
+          <div className="input-facts">
+            {Object.entries(result.input).map(([key, value]) => (
+              <div key={key}>
+                <span>{humanKey(key)}</span>
+                <strong>{readableValue(key, value)}</strong>
+              </div>
+            ))}
+          </div>
+        </section>
+        <section>
+          <div className="section-title">
+            <span className="section-label">Actual outputs</span>
+            <span className="secondary-text">
+              Only specified fields are asserted
+            </span>
+          </div>
+          <div className="evidence-table-wrap">
+            <table className="evidence-table">
+              <thead>
+                <tr>
+                  <th>Field</th>
+                  <th>Expected</th>
+                  <th>Before</th>
+                  <th>After</th>
+                </tr>
+              </thead>
+              <tbody>
+                {keys.map((key) => (
+                  <tr
+                    key={key}
+                    className={
+                      result.evidence.candidateMismatches.some(
+                        (m) => m.field === key
+                      )
+                        ? 'mismatch'
+                        : ''
+                    }
+                  >
+                    <td>{humanKey(key)}</td>
+                    <td>
+                      {key in result.expected ? (
+                        readableValue(key, result.expected[key])
+                      ) : (
+                        <span className="unasserted">Not asserted</span>
+                      )}
+                    </td>
+                    <td>{readableValue(key, result.baseline?.[key])}</td>
+                    <td>{readableValue(key, result.candidate?.[key])}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+        {result.errors && (
+          <div className="error-box">
+            {result.errors.baseline && (
+              <p>Original: {result.errors.baseline}</p>
+            )}
+            {result.errors.candidate && (
+              <p>Updated: {result.errors.candidate}</p>
+            )}
+          </div>
+        )}
+        {result.evidence.policyChanges.length > 0 && (
+          <section>
+            <span className="section-label">Related policy changes</span>
+            <p className="evidence-caption">
+              Policy configuration changes related to this rule. Open the source
+              or adapter to review the full implementation.
+            </p>
+            <div className="code-diff">
+              {result.evidence.policyChanges.map((change) => (
+                <div key={change.field}>
+                  <div className="diff-file">
+                    <Code2 size={13} />
+                    {change.sourcePath}
+                  </div>
+                  <code className="removed">− {change.beforeCode}</code>
+                  <code className="added">+ {change.afterCode}</code>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+        <div className="evidence-hash">
+          <Fingerprint size={16} />
+          <span>
+            Contract SHA-256 <code>{report.contractHash}</code>
+          </span>
+        </div>
+        <p className="modal-note">
+          A passing result covers the declared scenarios. It does not prove
+          every behavior in the application.
+        </p>
+      </div>
+      <div className="modal-actions">
+        <button
+          className="button secondary"
+          onClick={() => {
+            downloadFile(
+              `silentchange-${report.id}-check-${result.id}.json`,
+              JSON.stringify(
+                {
+                  reportId: report.id,
+                  contractHash: report.contractHash,
+                  result,
+                },
+                null,
+                2
+              )
+            );
+          }}
+        >
+          Download this finding
+        </button>
+        <button className="button primary" onClick={onClose}>
+          Done
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+export function NewComparisonModal({
+  contract,
+  onClose,
+  onRun,
+  onImport,
+  running,
+}: {
+  contract: Contract;
+  onClose: () => void;
+  onRun: (fixtureId: string) => void;
+  onImport: () => void;
+  running: boolean;
+}) {
+  const [fixtureId, setFixtureId] = useState('checkout-redesign');
+  const selected = (FIXTURES as readonly Fixture[]).find(
+    (f) => f.id === fixtureId
+  )!;
+  return (
+    <Modal
+      title="Start with a change."
+      subtitle="Choose a controlled example and run your current business contract."
+      onClose={() => {
+        if (!running) onClose();
+      }}
+      closeDisabled={running}
+    >
+      <div className="new-comparison-body">
+        <div
+          className="fixture-choices"
+          role="radiogroup"
+          aria-label="Choose a comparison"
+        >
+          {(FIXTURES as readonly Fixture[]).map((fixture) => (
+            <label
+              key={fixture.id}
+              className={`fixture-choice ${fixtureId === fixture.id ? 'selected' : ''}`}
+            >
+              <input
+                type="radio"
+                name="fixture"
+                checked={fixtureId === fixture.id}
+                onChange={() => setFixtureId(fixture.id)}
+                disabled={running}
+              />
+              <span className={`fixture-symbol ${fixture.accent}`}>
+                {fixture.accent === 'success' ? (
+                  <ShieldCheck size={20} />
+                ) : fixture.accent === 'warning' ? (
+                  <SlidersHorizontal size={20} />
+                ) : (
+                  <GitBranch size={20} />
+                )}
+              </span>
+              <span>
+                <strong>{fixture.name}</strong>
+                <small>{fixture.description}</small>
+              </span>
+              <span className="radio-visual" />
+            </label>
+          ))}
+        </div>
+        <div className="task-brief">
+          <span className="section-label">The requested change</span>
+          <p>“{selected.request}”</p>
+        </div>
+        <div className="contract-summary">
+          <ShieldCheck size={18} />
+          <span>
+            <strong>{contract.name}</strong>
+            <small>
+              Version {contract.version} · {contract.rules.length} rules ·{' '}
+              {contract.scenarios.length} checks
+            </small>
+          </span>
+        </div>
+        <p className="modal-note">
+          Examples contain deliberate policy changes. No AI provider is called.
+          Checks execute locally against the original and updated behavior.
+        </p>
+      </div>
+      <div className="modal-actions">
+        <button className="button ghost" disabled={running} onClick={onImport}>
+          <Upload size={16} />
+          Import your own report
+        </button>
+        <button
+          className="button primary"
+          disabled={running}
+          onClick={() => onRun(fixtureId)}
+        >
+          {running ? (
+            <>
+              <span className="spinner" />
+              Running checks…
+            </>
+          ) : (
+            <>
+              <GitBranch size={16} />
+              Run comparison
+            </>
+          )}
+        </button>
+      </div>
+    </Modal>
+  );
+}
