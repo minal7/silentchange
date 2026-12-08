@@ -70,3 +70,41 @@ the visible repository preview after configuring it.
 - [GitHub: attaching files and video compatibility](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/attaching-files)
 - [GitHub: standalone attachment URLs render as video players](https://docs.github.com/en/github-cli/github-cli/attaching-files-with-github-cli)
 - [GitHub: repository social-preview dimensions and file limits](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/customizing-your-repositorys-social-media-preview)
+
+## Final encoding and verification
+
+The delivered walkthrough is **32.000 seconds**. It uses actual browser captures
+of the checkout comparison, shipping evidence, passing control, and opened HTML
+export. The captured workspace used contract version 3 with the default numerical
+policy values. Crops and editorial captions improve readability; no application
+values or interface elements were fabricated.
+
+| Asset | Dimensions and encoding | Exact file size |
+| --- | --- | --- |
+| `silentchange-demo.mp4` | 1440 × 900; H.264 High profile, level 4.0; 24 fps; `yuv420p`; no audio track | 721,364 bytes |
+| `silentchange-demo.gif` | 960 × 600; six edited frames; 128-color palettes; looping 32-second sequence | 433,895 bytes |
+| `demo-poster.jpg` | 1440 × 900; JPEG | 126,300 bytes |
+| `social-preview.png` | 1280 × 640; PNG | 134,331 bytes |
+| `silentchange-demo.vtt` | Six WebVTT cues spanning the full walkthrough | 580 bytes |
+
+The MP4 uses `libx264`, the `medium` preset, CRF 21, a 1000 kbit/s maximum
+encoding rate, a 2000 kbit buffer, and `+faststart`. Its metadata precedes the
+video payload so playback can start before the full file downloads. There are
+five 0.30-second editorial fades. The GIF uses direct scene changes to retain
+sharp text and a small download.
+
+| Time | Scene |
+| --- | --- |
+| 00:00–00:05 | The consequence: a $270 basket gains $15 shipping |
+| 00:05–00:11 | Controlled checkout comparison: 16 checks, 3 regressions |
+| 00:11–00:18 | Shipping evidence: expected $0, baseline $0, candidate $15 |
+| 00:18–00:24 | Passing control: all 16 scenarios preserved |
+| 00:24–00:29 | Actual standalone HTML evidence report |
+| 00:29–00:32 | Closing title and the real shipping finding |
+
+Verification included a full MP4 decode without errors, codec/duration/frame-rate
+inspection, a check of the fast-start file layout, and visual inspection of the
+encoded shipping-evidence frame. GIF frame intervals were checked as
+5, 6, 7, 6, 5, and 3 seconds. All assets meet their stated size budgets, including
+the GIF's additional 4 MiB preview budget. The timing is editorial and is not a
+measurement of comparison execution speed.
