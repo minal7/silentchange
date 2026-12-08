@@ -31,8 +31,14 @@ const trees = {
   examples: ['.mjs', '.json', '.md'],
   tests: ['.mjs', '.js', '.ts'],
   scripts: ['.mjs'],
-  docs: ['.md', '.png', '.svg', '.webp', '.jpg', '.jpeg'],
+  docs: ['.md', '.png', '.svg', '.webp', '.jpg', '.jpeg', '.gif'],
 };
+const launchMedia = [
+  'docs/media/silentchange-demo.gif',
+  'docs/media/silentchange-demo.mp4',
+  'docs/media/demo-poster.jpg',
+  'docs/media/social-preview.png',
+];
 const excludedNames = new Set([
   'node_modules', 'dist', 'build', 'coverage', 'reports', 'downloads',
   'secrets', 'credentials', 'env', 'private',
@@ -40,6 +46,17 @@ const excludedNames = new Set([
 const excludedFile = /^(?:secrets?|credentials?|env)(?:[.-]|$)|\.(?:pem|key|p12|pfx|keystore)$/i;
 const maxFileBytes = 10 * 1024 * 1024;
 const maxTotalBytes = 100 * 1024 * 1024;
+const maxArchiveBytes = 10 * 1024 * 1024;
+let includedLaunchMedia = false;
+
+function checkMediaSize(relative, size) {
+  if (relative === 'docs/media/silentchange-demo.mp4' && size >= 5 * 1024 * 1024) {
+    throw new Error('Walkthrough MP4 must be below 5 MiB. Re-encode docs/media/silentchange-demo.mp4; it will not be silently omitted.');
+  }
+  if (relative === 'docs/media/social-preview.png' && size >= 1_000_000) {
+    throw new Error('GitHub social preview must be below 1 MB. Optimize docs/media/social-preview.png before packaging.');
+  }
+}
 
 async function sourceStat(relative) {
   let path = root;
@@ -58,9 +75,32 @@ async function collect(directory, extensions) {
     if (entry.name.startsWith('.') || excludedNames.has(entry.name.toLowerCase()) || excludedFile.test(entry.name)) continue;
     const relative = `${directory}/${entry.name}`;
     if (entry.isSymbolicLink()) throw new Error(`Source archive refuses symlink: ${relative}`);
-    if (entry.isDirectory()) await collect(relative, extensions);
+    if (entry.isDirectory() && relative === 'docs/media') await collectLaunchMedia();
+    else if (entry.isDirectory()) await collect(relative, extensions);
     else if (entry.isFile() && extensions.includes(extname(entry.name))) files.push(relative);
   }
+}
+
+async function collectLaunchMedia() {
+  for (const relative of launchMedia) {
+    let info;
+    try { info = await sourceStat(relative); }
+    catch (error) {
+      if (error.code === 'ENOENT') throw new Error(`Launch media is incomplete: missing ${relative}. Finish the four release assets before packaging.`);
+      throw error;
+    }
+    if (!info.isFile()) throw new Error(`Expected a regular launch-media file: ${relative}`);
+    checkMediaSize(relative, info.size);
+    files.push(relative);
+  }
+  for (const entry of await readdir(join(root, 'docs/media'), { withFileTypes: true })) {
+    if (!entry.name.startsWith('.') && !excludedFile.test(entry.name) && extname(entry.name).toLowerCase() === '.vtt') {
+      const relative = `docs/media/${entry.name}`;
+      if (!(await sourceStat(relative)).isFile()) throw new Error(`Expected a regular caption file: ${relative}`);
+      files.push(relative);
+    }
+  }
+  includedLaunchMedia = true;
 }
 
 // CRC-32 and the standard ZIP records keep this script portable without Python,
@@ -93,7 +133,9 @@ async function createArchive() {
     const stat = await sourceStat(relative);
     if (!stat.isFile()) throw new Error(`Expected a regular source file: ${relative}`);
     if (stat.size > maxFileBytes) throw new Error(`Source file exceeds 10 MiB: ${relative}`);
+    checkMediaSize(relative, stat.size);
     const data = await readFile(path);
+    checkMediaSize(relative, data.length);
     totalBytes += data.length;
     if (totalBytes > maxTotalBytes) throw new Error('Source archive exceeds 100 MiB of input.');
 
@@ -138,7 +180,11 @@ async function createArchive() {
   end.writeUInt16LE(files.length, 10);
   end.writeUInt32LE(central.length, 12);
   end.writeUInt32LE(offset, 16);
-  return Buffer.concat([...localRecords, central, end]);
+  const archive = Buffer.concat([...localRecords, central, end]);
+  if (archive.length >= maxArchiveBytes) {
+    throw new Error(`Source archive is ${(archive.length / 1024 / 1024).toFixed(2)} MiB; it must remain below 10 MiB. Optimize the walkthrough GIF/video or documentation images. No assets were dropped and the existing archive was preserved.`);
+  }
+  return archive;
 }
 
 let temporary;
@@ -150,6 +196,7 @@ try {
   await rename(temporary, output);
   temporary = undefined;
   console.log(`Packaged ${files.length} files (${(archive.length / 1024).toFixed(1)} KiB): public/downloads/silentchange-source.zip`);
+  if (!includedLaunchMedia) console.log('Launch media directory is absent; this source snapshot contains code and documentation only.');
 } catch (error) {
   if (temporary) await rm(temporary, { force: true }).catch(() => {});
   console.error(`Source packaging failed: ${error.message}`);
