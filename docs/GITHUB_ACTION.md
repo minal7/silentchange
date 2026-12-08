@@ -57,8 +57,18 @@ examples, not measurements of a coding model.
 
 ## Use it in another repository
 
-Until you have a published repository reference you have reviewed, a complete
-local setup is available: extract the source download into
+The reviewed remote action is pinned to this exact commit:
+
+```yaml
+uses: minal7/silentchange@570130ae356f137242a12a73ed1150732763b706
+```
+
+External repositories can use it after the repository is publicly available, or
+through authorized private-repository access with the applicable GitHub Actions
+sharing settings. This is a reviewed commit pin; it does not imply that a public
+release or version tag has been published.
+
+A complete local setup is also available: extract the source download into
 `.github/actions/silentchange/` in the consuming repository, preserving its
 `action.yml`, `scripts/`, `cli/`, and `core/` directories. Change `uses: ./` above to:
 
@@ -72,9 +82,8 @@ directory. Install your application's dependencies in an earlier workflow step
 when its adapters need them. SilentChange itself needs no dependency installation
 to execute the CLI or action; the composite action sets up Node.js 24.
 
-Once adopting a remotely hosted release, use its actual repository reference and
-pin the action to a reviewed full commit SHA. No public repository name or release
-tag is assumed here.
+Keep remote usage pinned to a reviewed full commit SHA. Before adopting a newer
+revision, review its changes and verify its own CI result.
 
 ## Inputs
 
@@ -162,8 +171,14 @@ authenticate a report's author.
 regressing, throwing, and malformed configurations. Tests cover path boundaries,
 literal shell-metacharacter filenames, output preservation, and error policies.
 The repository CI includes a job for the real composite action on GitHub, including
-an intentionally failing comparison whose outputs must remain available. A
-successful local test does not substitute for observing that hosted workflow run.
+an intentionally failing comparison whose outputs must remain available.
+
+[GitHub Actions run 48171178890](https://github.com/minal7/silentchange/actions/runs/48171178890)
+passed the Node.js 22, 24, and 26 jobs and the composite-action job for reviewed
+commit [`570130ae356f137242a12a73ed1150732763b706`](https://github.com/minal7/silentchange/commit/570130ae356f137242a12a73ed1150732763b706).
+This verifies that revision of the application, engine, CLI, and Action. Later
+revisions need their own successful workflow run; this result does not certify
+subsequent media, documentation, packaging, or code changes.
 
 The CI matrix targets Node.js 22, 24, and 26. External actions are pinned to full
 commit SHAs. When updating a pin, verify the corresponding official release and
