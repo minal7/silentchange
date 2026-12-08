@@ -1,0 +1,324 @@
+{
+  "id": "storefront-policy",
+  "name": "Storefront business rules",
+  "version": 1,
+  "description": "An explicit, reviewable policy contract for the sample storefront. All monetary values use integer cents. Fixtures are controlled examples, not observed AI runs.",
+  "policy": {
+    "freeShippingThresholdCents": 25000,
+    "shippingFeeCents": 1500,
+    "shippingThresholdInclusive": true,
+    "freeShippingBasis": "subtotal",
+    "returnWindowDays": 30,
+    "returnWindowInclusive": true,
+    "restockingFeeBps": 1000,
+    "couponDiscountBps": 1000,
+    "maxCouponDiscountCents": 5000,
+    "allowCouponStacking": false
+  },
+  "rules": [
+    {
+      "id": "shipping-threshold",
+      "title": "Free-shipping threshold",
+      "category": "shipping",
+      "severity": "high",
+      "description": "Shipping is free at or above $250.00."
+    },
+    {
+      "id": "shipping-fee",
+      "title": "Standard shipping fee",
+      "category": "shipping",
+      "severity": "medium",
+      "description": "Orders below the threshold pay $15.00. Empty carts have no shipping charge."
+    },
+    {
+      "id": "shipping-basis",
+      "title": "Discounts preserve shipping eligibility",
+      "category": "shipping",
+      "severity": "high",
+      "description": "Free shipping is evaluated against the original subtotal, before discounts."
+    },
+    {
+      "id": "returns-window",
+      "title": "Return eligibility window",
+      "category": "returns",
+      "severity": "high",
+      "description": "Returns are eligible through day 30 after delivery."
+    },
+    {
+      "id": "restocking-fee",
+      "title": "Restocking fee and refund",
+      "category": "returns",
+      "severity": "high",
+      "description": "Eligible returns deduct 10% of the order total, rounded to the nearest cent."
+    },
+    {
+      "id": "coupon-rate",
+      "title": "Coupon discount",
+      "category": "discounts",
+      "severity": "medium",
+      "description": "A valid coupon takes 10% off the subtotal. No coupon means no discount."
+    },
+    {
+      "id": "coupon-cap",
+      "title": "Maximum coupon discount",
+      "category": "discounts",
+      "severity": "medium",
+      "description": "The combined coupon discount cannot exceed $50.00 or the subtotal."
+    },
+    {
+      "id": "coupon-stacking",
+      "title": "Coupon stacking",
+      "category": "discounts",
+      "severity": "high",
+      "description": "Only one coupon can apply to a single order."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "ship-below",
+      "ruleId": "shipping-threshold",
+      "name": "One cent below the threshold",
+      "description": "A $249.99 order still pays standard shipping.",
+      "input": {
+        "kind": "cart",
+        "subtotalCents": 24999,
+        "couponCount": 0
+      },
+      "expected": {
+        "shippingCents": 1500
+      },
+      "displayKey": "shippingCents"
+    },
+    {
+      "id": "ship-exact",
+      "ruleId": "shipping-threshold",
+      "name": "Exactly at the threshold",
+      "description": "A $250.00 order qualifies for free shipping.",
+      "input": {
+        "kind": "cart",
+        "subtotalCents": 25000,
+        "couponCount": 0
+      },
+      "expected": {
+        "shippingCents": 0
+      },
+      "displayKey": "shippingCents"
+    },
+    {
+      "id": "ship-above",
+      "ruleId": "shipping-threshold",
+      "name": "Above the threshold",
+      "description": "A $350.00 order qualifies for free shipping.",
+      "input": {
+        "kind": "cart",
+        "subtotalCents": 35000,
+        "couponCount": 0
+      },
+      "expected": {
+        "shippingCents": 0
+      },
+      "displayKey": "shippingCents"
+    },
+    {
+      "id": "ship-flat",
+      "ruleId": "shipping-fee",
+      "name": "Standard shipping stays fixed",
+      "description": "A $100.00 order pays a $15.00 shipping fee.",
+      "input": {
+        "kind": "cart",
+        "subtotalCents": 10000,
+        "couponCount": 0
+      },
+      "expected": {
+        "shippingCents": 1500,
+        "totalCents": 11500
+      },
+      "displayKey": "shippingCents"
+    },
+    {
+      "id": "ship-empty",
+      "ruleId": "shipping-fee",
+      "name": "An empty cart has no charges",
+      "description": "A zero-value cart cannot accrue a shipping fee.",
+      "input": {
+        "kind": "cart",
+        "subtotalCents": 0,
+        "couponCount": 0
+      },
+      "expected": {
+        "shippingCents": 0,
+        "totalCents": 0
+      },
+      "displayKey": "totalCents"
+    },
+    {
+      "id": "ship-coupon",
+      "ruleId": "shipping-basis",
+      "name": "A coupon keeps free shipping",
+      "description": "A $270.00 order remains eligible after a 10% coupon reduces it to $243.00.",
+      "input": {
+        "kind": "cart",
+        "subtotalCents": 27000,
+        "couponCount": 1
+      },
+      "expected": {
+        "shippingCents": 0
+      },
+      "displayKey": "shippingCents"
+    },
+    {
+      "id": "return-last",
+      "ruleId": "returns-window",
+      "name": "Return on the final allowed day",
+      "description": "Day 30 is included in the return window.",
+      "input": {
+        "kind": "return",
+        "orderTotalCents": 20000,
+        "daysSinceDelivery": 30
+      },
+      "expected": {
+        "eligible": true
+      },
+      "displayKey": "eligible"
+    },
+    {
+      "id": "return-after",
+      "ruleId": "returns-window",
+      "name": "Return after the window",
+      "description": "A day-31 return is ineligible and has no refund.",
+      "input": {
+        "kind": "return",
+        "orderTotalCents": 20000,
+        "daysSinceDelivery": 31
+      },
+      "expected": {
+        "eligible": false,
+        "refundCents": 0
+      },
+      "displayKey": "eligible"
+    },
+    {
+      "id": "return-first",
+      "ruleId": "returns-window",
+      "name": "Return on delivery day",
+      "description": "An eligible order can be returned on day zero.",
+      "input": {
+        "kind": "return",
+        "orderTotalCents": 20000,
+        "daysSinceDelivery": 0
+      },
+      "expected": {
+        "eligible": true
+      },
+      "displayKey": "eligible"
+    },
+    {
+      "id": "restock-standard",
+      "ruleId": "restocking-fee",
+      "name": "Restocking fee is 10%",
+      "description": "A $200.00 eligible return incurs a $20.00 fee and a $180.00 refund.",
+      "input": {
+        "kind": "return",
+        "orderTotalCents": 20000,
+        "daysSinceDelivery": 10
+      },
+      "expected": {
+        "restockingFeeCents": 2000,
+        "refundCents": 18000
+      },
+      "displayKey": "restockingFeeCents"
+    },
+    {
+      "id": "restock-round",
+      "ruleId": "restocking-fee",
+      "name": "Fees round to a whole cent",
+      "description": "A $99.99 eligible return rounds the 10% fee to $10.00.",
+      "input": {
+        "kind": "return",
+        "orderTotalCents": 9999,
+        "daysSinceDelivery": 10
+      },
+      "expected": {
+        "restockingFeeCents": 1000,
+        "refundCents": 8999
+      },
+      "displayKey": "restockingFeeCents"
+    },
+    {
+      "id": "coupon-one",
+      "ruleId": "coupon-rate",
+      "name": "A single coupon takes 10% off",
+      "description": "One valid coupon discounts a $100.00 order by $10.00.",
+      "input": {
+        "kind": "cart",
+        "subtotalCents": 10000,
+        "couponCount": 1
+      },
+      "expected": {
+        "discountCents": 1000
+      },
+      "displayKey": "discountCents"
+    },
+    {
+      "id": "coupon-none",
+      "ruleId": "coupon-rate",
+      "name": "No coupon means no discount",
+      "description": "The full subtotal is retained when no coupon is supplied.",
+      "input": {
+        "kind": "cart",
+        "subtotalCents": 10000,
+        "couponCount": 0
+      },
+      "expected": {
+        "discountCents": 0
+      },
+      "displayKey": "discountCents"
+    },
+    {
+      "id": "coupon-above-cap",
+      "ruleId": "coupon-cap",
+      "name": "A large order respects the cap",
+      "description": "The 10% discount on $800.00 is capped at $50.00.",
+      "input": {
+        "kind": "cart",
+        "subtotalCents": 80000,
+        "couponCount": 1
+      },
+      "expected": {
+        "discountCents": 5000
+      },
+      "displayKey": "discountCents"
+    },
+    {
+      "id": "coupon-at-cap",
+      "ruleId": "coupon-cap",
+      "name": "A discount can equal its cap",
+      "description": "A $500.00 order receives a $50.00 discount.",
+      "input": {
+        "kind": "cart",
+        "subtotalCents": 50000,
+        "couponCount": 1
+      },
+      "expected": {
+        "discountCents": 5000
+      },
+      "displayKey": "discountCents"
+    },
+    {
+      "id": "coupon-stack",
+      "ruleId": "coupon-stacking",
+      "name": "Two coupons do not stack",
+      "description": "A second coupon cannot increase the $10.00 discount on a $100.00 order.",
+      "input": {
+        "kind": "cart",
+        "subtotalCents": 10000,
+        "couponCount": 2
+      },
+      "expected": {
+        "discountCents": 1000,
+        "couponsApplied": 1
+      },
+      "displayKey": "discountCents"
+    }
+  ]
+}
