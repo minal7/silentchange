@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { deflateRawSync } from 'node:zlib';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const output = join(root, 'public/downloads/silentchange-source.zip');
+const outputRelative = 'public/downloads/silentchange-source.zip';
+const output = join(root, outputRelative);
 
 // New top-level files and directories must be deliberately added here. In
 // particular, no workspace metadata or generated output is copied wholesale.
@@ -77,6 +78,23 @@ async function sourceStat(relative) {
     if (stat.isSymbolicLink()) throw new Error(`Source archive refuses symlink: ${relative}`);
   }
   return stat;
+}
+
+async function validateOutputLocation() {
+  let path = root;
+  for (const segment of outputRelative.split('/')) {
+    path = join(path, segment);
+    let stat;
+    try { stat = await lstat(path); }
+    catch (error) {
+      if (error.code === 'ENOENT') return;
+      throw error;
+    }
+    if (stat.isSymbolicLink()) throw new Error('Source archive refuses a symbolic link in its output path.');
+    if (path === output ? !stat.isFile() : !stat.isDirectory()) {
+      throw new Error('Source archive output must be a regular file inside ordinary directories.');
+    }
+  }
 }
 
 async function collect(directory, extensions) {
@@ -203,10 +221,13 @@ async function createArchive() {
 
 let temporary;
 try {
+  await validateOutputLocation();
   const archive = await createArchive();
   await mkdir(dirname(output), { recursive: true });
+  await validateOutputLocation();
   temporary = `${output}.${process.pid}.tmp`;
   await writeFile(temporary, archive, { flag: 'wx', mode: 0o644 });
+  await validateOutputLocation();
   await rename(temporary, output);
   temporary = undefined;
   console.log(`Packaged ${files.length} files (${(archive.length / 1024).toFixed(1)} KiB): public/downloads/silentchange-source.zip`);

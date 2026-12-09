@@ -10,6 +10,9 @@ import { formatMoney } from '../core/index.mjs';
 export {
   STORAGE_KEY,
   readWorkspace,
+  parseReportBytes,
+  prepareImportedReport,
+  mergeWorkspaceReport,
   saveWorkspace,
   preserveRecovery,
   readRecovery,

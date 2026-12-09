@@ -11,7 +11,10 @@ export type WorkspaceState = {
   raw: string | null;
   unavailable: boolean;
 };
-export function readWorkspace(storage?: StoragePort): WorkspaceState;
+export function readWorkspace(storage?: StoragePort): Promise<WorkspaceState>;
+export function parseReportBytes(bytes: ArrayBuffer | Uint8Array): unknown;
+export function prepareImportedReport(value: unknown): Promise<ComparisonReport>;
+export function mergeWorkspaceReport(reports: ComparisonReport[], report: ComparisonReport): ComparisonReport[];
 export function saveWorkspace(
   reports: ComparisonReport[],
   contract: Contract,

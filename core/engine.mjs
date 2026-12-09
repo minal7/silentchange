@@ -56,11 +56,24 @@ function errorText(error) {
 
 async function capture(evaluate, input) {
   try {
-    const actual = await evaluate(structuredClone(input));
+    const returned = evaluate(structuredClone(input));
+    // Snapshot synchronous JSON before yielding. Store functions may reuse an
+    // output object, and awaiting a plain value gives later work a chance to
+    // rewrite the evidence before we copy it.
+    const actual = isRecord(returned) ? returned : await returned;
     if (!isRecord(actual) || !isJsonValue(actual)) throw new Error('Adapter must return a plain, finite JSON object.');
     if (jsonByteLength(actual) > MAX_OUTPUT_BYTES) throw new Error('Adapter output exceeds 100 KB of UTF-8 JSON.');
     return { actual: structuredClone(actual) };
   } catch (error) { return { actual: null, error: errorText(error) }; }
+}
+
+function comparisonTimestamp(now) {
+  let date;
+  if (now === undefined) date = new Date();
+  else if (typeof now === 'string') date = new Date(now);
+  else if (now instanceof Date) date = new Date(Date.prototype.getTime.call(now));
+  if (!date || !Number.isFinite(date.getTime())) throw new Error('Comparison now must be a valid date string or Date.');
+  return date.toISOString();
 }
 
 function classification(baselinePassed, candidatePassed, hasErrors) {
@@ -105,6 +118,8 @@ export async function runAdapterComparison({ contract = DEFAULT_CONTRACT, baseli
   if (!isJsonValue(provenance) || !isRecord(provenance) || !['controlled-fixture', 'local-adapter', 'json-snapshot'].includes(provenance.kind) || typeof provenance.description !== 'string') throw new Error('Invalid comparison provenance.');
   if (typeof title !== 'string' || !title.trim() || title.length > 4000) throw new Error('Comparison title must be nonempty and at most 4000 characters.');
   if (!(fixtureId === null || typeof fixtureId === 'string') || typeof sourcePath !== 'string') throw new Error('Comparison source metadata must use strings.');
+  // Validate and copy the caller's clock before executing either adapter.
+  const createdAt = comparisonTimestamp(now);
   const snapshot = deepFreeze(structuredClone(contract));
   const provenanceSnapshot = structuredClone(provenance);
   const baselineLabel = baseline.label;
@@ -117,9 +132,10 @@ export async function runAdapterComparison({ contract = DEFAULT_CONTRACT, baseli
   const results = [];
   for (const scenario of snapshot.scenarios) {
     // Both outputs use the exact same independently copied input.
-    const [before, after] = await Promise.all([
-      capture(baselineEvaluate, scenario.input), capture(candidateEvaluate, scenario.input),
-    ]);
+    // Local API adapters can share a module or mutable cache. Finish capturing
+    // one version before starting the other so their outputs cannot interleave.
+    const before = await capture(baselineEvaluate, scenario.input);
+    const after = await capture(candidateEvaluate, scenario.input);
     const baselineMismatches = compareExpected(scenario.expected, before.actual);
     const candidateMismatches = compareExpected(scenario.expected, after.actual);
     const baselinePassed = !before.error && baselineMismatches.length === 0;
@@ -139,7 +155,6 @@ export async function runAdapterComparison({ contract = DEFAULT_CONTRACT, baseli
       ...(Object.keys(errors).length ? { errors } : {}),
     });
   }
-  const createdAt = (now instanceof Date ? now : now ? new Date(now) : new Date()).toISOString();
   const report = {
     schemaVersion: SCHEMA_VERSION, engineVersion: ENGINE_VERSION,
     id: `SC-${createdAt.slice(0, 10).replaceAll('-', '')}-${globalThis.crypto.randomUUID().slice(0, 8)}`,

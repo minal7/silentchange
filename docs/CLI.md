@@ -17,6 +17,11 @@ node cli/silentchange.mjs --help
 The engine and CLI have no runtime package dependencies or install step. The React app's
 development and production builds require the installed dependencies.
 
+JSON input files must use valid UTF-8. A single leading UTF-8 byte-order mark
+(BOM), as emitted by some editors, is accepted. Malformed bytes are rejected
+instead of silently becoming replacement characters in inputs, values, or paths.
+Snapshot hashes still cover the exact original file bytes, including a BOM.
+
 ### Use the packaged executable
 
 The executable is named `silentchange`. A source checkout can produce a local npm
@@ -51,6 +56,8 @@ excludes installed dependencies, build output, private workspace metadata,
 environment files, reports, and the generated archive. Sorted entries and fixed
 timestamps make repeat runs reproducible for unchanged inputs with the same
 Node.js compression implementation. Packaging is a separate step from building.
+Symbolic links in the output path are rejected; packaging failures preserve the
+previous archive rather than writing through a link to another location.
 
 ## Choose a store starter
 
@@ -161,7 +168,8 @@ node cli/silentchange.mjs run checks
 
 `--preset`, `--currency`, `--store-name`, and `--mode` override corresponding setup
 file fields when supplied. Unknown fields and invalid policies fail before a new
-folder is created. `policy` accepts partial overrides of the policy fields shown
+folder is created. Omit a field to use its default; explicit `null` setup values
+are errors. `policy` accepts partial overrides of the policy fields shown
 in the generated contract; these govern the retail and digital examples. Custom
 and subscription examples define their independent promises in scenario data.
 
@@ -191,7 +199,10 @@ it **does not silently rewrite a contract or replace previous evidence**. Delibe
 contract changes should be reviewed and assigned a new contract version.
 
 Old starter directories without `silentchange.json` still use `baseline.mjs`,
-`candidate.mjs`, and `contract.json` by convention.
+`candidate.mjs`, and `contract.json` by convention. This fallback applies only
+when the configuration entry is absent. A present but unreadable configuration,
+including a dangling symbolic link, fails before adapters execute; it cannot
+silently select the legacy input paths.
 
 ## Controlled fixtures
 
@@ -384,6 +395,13 @@ npm run compare -- --fixture checkout-redesign --format html --out review.html
 - **HTML:** a standalone styled report with expandable evidence. It loads no
   external scripts, fonts, images, or trackers and can be printed from a browser.
 
+Browser imports validate timestamps and reject an imported ID that conflicts
+with different saved evidence. The final report, including import metadata, must
+fit the size limit before it is saved. Restored workspace reports have their
+content fingerprints checked before duplicate filtering and history limits, so
+invalid records cannot hide valid history. Markdown exports escape line breaks,
+including bare carriage returns, in text used within report formatting.
+
 Without `--out`, the report is written to stdout; status information goes to stderr.
 For machine-readable redirection, invoke `node cli/silentchange.mjs` or the installed
 `silentchange` executable directly, or use `npm run --silent compare -- ...` so npm
@@ -423,6 +441,13 @@ exit, exception, non-finite number, circular value, invalid object, or output ab
 100 KB UTF-8 is reported as an execution failure. Console output is bounded;
 adapter logs are not inserted
 into exported reports.
+
+For each scenario, the engine captures and copies the baseline output before
+starting the candidate. Programmatic `runAdapterComparison` calls follow the
+same order, so a candidate that reuses or mutates a shared output object cannot
+rewrite the recorded baseline. The two calls run sequentially; comparisons with
+slow asynchronous adapters may take longer than concurrent execution. The CLI's
+timeout still applies separately to each adapter call.
 
 Accessor properties, sparse arrays, symbols, and non-enumerable properties are
 rejected before JSON serialization can silently change their meaning. Report files

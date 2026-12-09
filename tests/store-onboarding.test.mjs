@@ -2,10 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { verifyReport } from '../core/index.mjs';
 import { normalizeStoreSetup, createStoreContract } from '../core/store-presets.mjs';
 
@@ -144,5 +145,87 @@ test('invalid setup options and saved configurations fail before execution', asy
     const doctor = await cli(directory, ['doctor']);
     assert.equal(doctor.code, 2);
     assert.match(doctor.stdout, /FAIL Project configuration/);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('malformed UTF-8 cannot silently change snapshot inputs, contracts, or setup paths', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'silentchange-invalid-encoding-'));
+  try {
+    assert.equal((await cli(directory, ['init', 'checks', '--preset', 'custom', '--mode', 'snapshot'])).code, 0);
+    const contract = structuredClone(createStoreContract({ preset: 'custom', storeName: 'Store \ufffd' }));
+    contract.scenarios.forEach(scenario => { scenario.input.data.sku = '\ufffd'; });
+    const snapshot = { schemaVersion: 1, observations: contract.scenarios.map(scenario => ({ input: scenario.input, output: scenario.expected })) };
+    const configuration = { schemaVersion: 1, baseline: 'baseline.json', candidate: 'candidate-\ufffd.json', contract: 'contract.json' };
+    const originals = new Map([
+      ['checks/contract.json', Buffer.from(JSON.stringify(contract))],
+      ['checks/baseline.json', Buffer.from(JSON.stringify(snapshot))],
+      ['checks/candidate-\ufffd.json', Buffer.from(JSON.stringify(snapshot))],
+      ['checks/silentchange.json', Buffer.from(JSON.stringify(configuration))],
+      ['settings.json', Buffer.from(JSON.stringify({ storeName: 'Store \ufffd', preset: 'custom', mode: 'snapshot' }))],
+    ]);
+    for (const [path, bytes] of originals) await writeFile(join(directory, path), bytes);
+    const valid = await cli(directory, ['run', 'checks']);
+    assert.equal(valid.code, 0, valid.stderr); // A real replacement character is valid data.
+
+    const marker = Buffer.from('\ufffd');
+    for (const [path, bytes] of originals) {
+      const at = bytes.indexOf(marker);
+      assert.ok(at >= 0);
+      const malformed = Buffer.concat([bytes.subarray(0, at), Buffer.from([0xff]), bytes.subarray(at + marker.length)]);
+      await writeFile(join(directory, path), malformed);
+      const result = await cli(directory, path === 'settings.json' ? ['init', 'invalid-setup', '--config', path] : ['run', 'checks']);
+      assert.equal(result.code, 2, `${path}: ${result.stderr}`);
+      assert.match(result.stderr, /valid UTF-8 JSON/);
+      assert.equal(result.stdout, '');
+      await writeFile(join(directory, path), bytes);
+    }
+    assert.ok(!(await readdir(directory)).includes('invalid-setup'));
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('UTF-8 BOM files from editors work across setup, configuration, contracts, and snapshots', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'silentchange-bom-'));
+  const bom = Buffer.from([0xef, 0xbb, 0xbf]);
+  try {
+    await writeFile(join(directory, 'settings.json'), Buffer.concat([bom, Buffer.from(JSON.stringify({ preset: 'subscription', mode: 'snapshot', currency: 'KWD' }))]));
+    const initialized = await cli(directory, ['init', 'checks', '--config', 'settings.json']);
+    assert.equal(initialized.code, 0, initialized.stderr);
+    for (const file of ['silentchange.json', 'contract.json', 'baseline.json', 'candidate.json']) {
+      const path = join(directory, 'checks', file);
+      await writeFile(path, Buffer.concat([bom, await readFile(path)]));
+    }
+    const doctor = await cli(directory, ['doctor', 'checks']);
+    assert.equal(doctor.code, 0, doctor.stderr || doctor.stdout);
+    const comparison = await cli(directory, ['run', 'checks']);
+    assert.equal(comparison.code, 1, comparison.stderr);
+    const report = JSON.parse(comparison.stdout);
+    assert.equal((await verifyReport(report)).valid, true);
+    assert.equal(report.summary.regressions, 1);
+    const originalBytes = await readFile(join(directory, 'checks/baseline.json'));
+    assert.equal(report.provenance.baselineSha256, createHash('sha256').update(originalBytes).digest('hex'));
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('a broken saved configuration cannot silently fall back to legacy adapter paths', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'silentchange-config-link-'));
+  try {
+    assert.equal((await cli(directory, ['init', 'checks', '--preset', 'custom'])).code, 0);
+    const starter = join(directory, 'checks');
+    const source = await readFile(join(starter, 'baseline.mjs'), 'utf8');
+    await writeFile(join(starter, 'candidate.mjs'), source);
+    await rm(join(starter, 'silentchange.json'));
+    const legacy = await cli(directory, ['run', 'checks']);
+    assert.equal(legacy.code, 0, legacy.stderr);
+    assert.equal(JSON.parse(legacy.stdout).summary.passed, 3);
+
+    await writeFile(join(starter, 'baseline.mjs'), `import { writeFileSync } from 'node:fs';\nwriteFileSync(new URL('./executed', import.meta.url), 'unexpected');\n${source}`);
+    await symlink(join(directory, 'missing-configuration.json'), join(starter, 'silentchange.json'));
+    const failed = await cli(directory, ['run', 'checks']);
+    assert.equal(failed.code, 2, failed.stderr);
+    assert.equal(failed.stdout, '');
+    const doctor = await cli(directory, ['doctor', 'checks']);
+    assert.equal(doctor.code, 2);
+    assert.match(doctor.stdout, /FAIL Project configuration/);
+    assert.ok(!(await readdir(starter)).includes('executed'));
   } finally { await rm(directory, { recursive: true, force: true }); }
 });

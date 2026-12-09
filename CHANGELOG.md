@@ -9,7 +9,13 @@
 - Fixed generated coupon-cap scenarios that could miss cap regressions after a store changed its policy, and shipping/discount interactions that missed very small coupons.
 - Fixed inconsistent character/byte limits, impossible oversized expectations, and generated reports that exceeded their own import limit.
 - Fixed hidden comparison errors and workspace recovery discarding valid history after malformed records.
+- Capture baseline output before running the candidate, including when programmatic adapters reuse a mutable object. Adapter calls for a scenario now run sequentially; slow asynchronous comparisons may take longer.
+- Reject malformed UTF-8 in setup, configuration, contract, snapshot, and browser report files instead of silently replacing bytes. Accept a single leading UTF-8 byte-order mark while retaining original snapshot bytes for hashing.
+- Reject broken saved configuration links before adapter execution; legacy input paths are used only when the configuration entry is absent. Reject explicit null setup fields and invalid report timestamps.
+- Verify saved report fingerprints before duplicate filtering and history limits, reject conflicting imported report IDs, and check the report's final size after adding import metadata and before saving it.
+- Escape bare carriage returns in Markdown exports so supplied text cannot introduce unintended formatting.
 - Deduplicated source ZIP entries and extended installed-package verification for currency-aware custom snapshot checks.
+- Refuse symlinked source-package output paths. Added package-path safety tests and a 72-configuration policy boundary matrix.
 - Refreshed setup documentation and launch media for the current interface.
 
 ## 0.2.0 — Public launch

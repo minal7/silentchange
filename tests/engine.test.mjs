@@ -5,6 +5,7 @@ import {
   validatePolicy, runComparison, runAdapterComparison, validateReport, verifyReport,
   contractDigest, canonicalJson,
   validateInput, validateCurrency, currencyMinorUnits, formatMoney,
+  normalizeStoreSetup,
 } from '../core/index.mjs';
 import { reportToHtml, reportToMarkdown } from '../core/export.mjs';
 
@@ -233,6 +234,87 @@ test('adapter metadata and evaluate functions are snapshotted before execution',
   assert.equal(report.candidate.label, 'Approved candidate');
   assert.equal(report.provenance.description, 'Approved source description');
   await assert.rejects(runAdapterComparison({ baseline: adapter(), candidate: { ...adapter(), policy: null } }), /Invalid candidate policy/);
+});
+
+test('reused adapter output objects cannot rewrite captured baseline evidence', async () => {
+  const contract = clone(DEFAULT_CONTRACT);
+  contract.rules = [contract.rules[0]];
+  contract.scenarios = [{ ...contract.scenarios[0], input: { kind: 'custom', data: {} }, expected: { value: 0 }, displayKey: 'value' }];
+  for (const asynchronous of [false, true]) {
+    const shared = { value: 0 };
+    const evaluate = value => asynchronous
+      ? async () => { await Promise.resolve(); shared.value = value; return shared; }
+      : () => { shared.value = value; return shared; };
+    const report = await runAdapterComparison({ contract,
+      baseline: { label: 'Before', evaluate: evaluate(0) },
+      candidate: { label: 'After', evaluate: evaluate(1) },
+    });
+    assert.deepEqual(report.results[0].baseline, { value: 0 });
+    assert.deepEqual(report.results[0].candidate, { value: 1 });
+    assert.equal(report.results[0].status, 'regression');
+    assert.equal((await verifyReport(JSON.parse(JSON.stringify(report)))).valid, true);
+  }
+  const report = await runAdapterComparison({ contract,
+    baseline: { label: 'Before', evaluate: () => {
+      const output = { value: 0 };
+      queueMicrotask(() => { output.value = 999; });
+      return output;
+    } },
+    candidate: { label: 'After', evaluate: () => ({ value: 1 }) },
+  });
+  assert.deepEqual(report.results[0].baseline, { value: 0 }, 'synchronous outputs are copied before queued mutations');
+  assert.equal(report.results[0].status, 'regression');
+});
+
+test('comparison timestamps reject malformed input before execution and snapshot mutable dates', async () => {
+  let calls = 0;
+  const counting = { label: 'Counting adapter', evaluate: input => { calls += 1; return evaluateStore(DEFAULT_POLICY, input); } };
+  for (const now of ['', 'not a date', new Date(NaN), null, 0, {}]) {
+    await assert.rejects(runAdapterComparison({ baseline: counting, candidate: counting, now }), /Comparison now must be a valid date/);
+  }
+  assert.equal(calls, 0, 'invalid run metadata must not execute application logic');
+  const now = new Date('2026-12-08T12:00:00Z');
+  const report = await runAdapterComparison({ now, baseline: adapter(), candidate: {
+    label: 'Mutates caller date', evaluate: input => { now.setUTCFullYear(2040); return evaluateStore(DEFAULT_POLICY, input); },
+  } });
+  assert.equal(report.createdAt, '2026-12-08T12:00:00.000Z');
+  assert.equal(report.summary.passed, 16);
+});
+
+test('explicit null setup fields cannot silently select a different store or currency', () => {
+  for (const [field, message] of [['currency', /Currency/], ['mode', /Store mode/], ['preset', /Store preset/], ['storeName', /Store name/], ['policy', /Store policy/]]) {
+    assert.throws(() => normalizeStoreSetup({ [field]: null }), message);
+  }
+  const defaults = normalizeStoreSetup();
+  assert.equal(defaults.currency, 'USD');
+  assert.equal(defaults.mode, 'adapter');
+  assert.equal(defaults.preset, 'retail');
+  assert.equal(defaults.storeName, 'My store');
+  for (const field of ['id', 'name', 'version', 'currency']) assert.throws(() => createContract(DEFAULT_POLICY, { [field]: null }));
+  assert.equal(createContract(DEFAULT_POLICY, { currency: undefined }).currency, undefined, 'optional undefined remains compatible with historical contracts');
+});
+
+test('store setup cannot inherit configuration from the object prototype', () => {
+  const expected = normalizeStoreSetup();
+  const inherited = { currency: 'KWD', mode: 'snapshot', preset: 'digital', storeName: 'Injected', policy: { shippingFeeCents: 1 } };
+  const previous = Object.fromEntries(Object.keys(inherited).map(key => [key, Object.getOwnPropertyDescriptor(Object.prototype, key)]));
+  try {
+    for (const [key, value] of Object.entries(inherited)) Object.defineProperty(Object.prototype, key, { value, configurable: true });
+    assert.deepEqual(normalizeStoreSetup({}), expected);
+  } finally {
+    for (const key of Object.keys(inherited)) {
+      if (previous[key]) Object.defineProperty(Object.prototype, key, previous[key]);
+      else delete Object.prototype[key];
+    }
+  }
+});
+
+test('Markdown metadata keeps carriage-return and newline input within its table cell', async () => {
+  const report = clone(await runComparison({ fixtureId: 'safe-refactor' }));
+  report.baseline.label = 'Before\r| forged |\nnext\r\nlast';
+  const markdown = await reportToMarkdown(report);
+  assert.equal(markdown.includes('\r'), false);
+  assert.equal(markdown.split('\n').find(line => line.startsWith('| Baseline |')), '| Baseline | Before \\| forged \\| next last |');
 });
 
 test('adapter exceptions and malformed output are errors, never passes or policy regressions', async () => {

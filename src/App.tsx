@@ -20,11 +20,13 @@ import {
 import {
   DEFAULT_CONTRACT,
   runComparison,
-  verifyReport,
 } from '../core/index.mjs';
 import type { ComparisonReport, Contract, Policy } from '../core/types';
 import {
   readWorkspace,
+  parseReportBytes,
+  prepareImportedReport,
+  mergeWorkspaceReport,
   saveWorkspace,
   preserveRecovery,
   readRecovery,
@@ -56,6 +58,7 @@ function initialPage(): Page {
 export default function App() {
   const [page, setPage] = useState<Page>(initialPage);
   const [reports, setReports] = useState<ComparisonReport[]>([]);
+  const reportList = useRef<ComparisonReport[]>([]);
   const [activeId, setActiveId] = useState('');
   const [contract, setContract] = useState<Contract>(DEFAULT_CONTRACT);
   const [ready, setReady] = useState(false);
@@ -87,11 +90,8 @@ export default function App() {
     let cancelled = false;
     async function initialize() {
       try {
-        const saved = readWorkspace();
-        const validations = await Promise.all(
-          saved.reports.map((report) => verifyReport(report))
-        );
-        const valid = saved.reports.filter((_, i) => validations[i].valid);
+        const saved = await readWorkspace();
+        const valid = saved.reports;
         const initial = valid.length
           ? valid
           : [
@@ -101,6 +101,7 @@ export default function App() {
               }),
             ];
         if (cancelled) return;
+        reportList.current = initial;
         setReports(initial);
         setActiveId(
           valid.some((report) => report.id === saved.activeId)
@@ -110,11 +111,7 @@ export default function App() {
         setContract(saved.contract ?? DEFAULT_CONTRACT);
         setOnboardingDismissed(saved.onboardingDismissed);
         setRecoveryCopy(readRecovery());
-        const recoveryMessage =
-          saved.error ??
-          (valid.length !== saved.reports.length
-            ? 'Some saved evidence failed contract verification. Valid comparisons are still available.'
-            : null);
+        const recoveryMessage = saved.error;
         if (recoveryMessage && saved.raw)
           setRecovery({ message: recoveryMessage, raw: saved.raw });
         if (saved.unavailable)
@@ -233,9 +230,11 @@ export default function App() {
     window.scrollTo({ top: 0 });
   }
   function addReport(report: ComparisonReport) {
-    setReports((previous) =>
-      [report, ...previous.filter((item) => item.id !== report.id)].slice(0, 30)
-    );
+    // Merge with the latest evidence after asynchronous verification completes.
+    // Throw before entering a React state updater so the caller can display errors.
+    const next = mergeWorkspaceReport(reportList.current, report);
+    reportList.current = next;
+    setReports(next);
     setActiveId(report.id);
   }
   async function compare(fixtureId: string, candidatePolicy?: Policy) {
@@ -285,14 +284,7 @@ export default function App() {
         throw new Error(
           'This report is larger than 5 MB. Import a smaller JSON report.'
         );
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(await file.text());
-      } catch {
-        throw new Error(
-          'This file is not valid JSON. Export a full JSON report from SilentChange.'
-        );
-      }
+      const parsed = parseReportBytes(await file.arrayBuffer());
       if (parsed && typeof parsed === 'object') {
         if ('scenarios' in parsed && !('results' in parsed))
           throw new Error(
@@ -307,19 +299,7 @@ export default function App() {
             'This is workspace recovery data. Import an individual JSON evidence report, which includes results and a contract fingerprint.'
           );
       }
-      const verification = await verifyReport(parsed);
-      if (!verification.valid)
-        throw new Error(
-          `This report could not be verified: ${verification.errors[0] ?? 'invalid evidence'}`
-        );
-      const report = parsed as ComparisonReport;
-      const imported: ComparisonReport = {
-        ...report,
-        provenance: {
-          ...report.provenance,
-          importedAt: new Date().toISOString(),
-        },
-      };
+      const imported = await prepareImportedReport(parsed);
       addReport(imported);
       navigate('comparisons');
       setImportOpen(false);

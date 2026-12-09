@@ -2,7 +2,7 @@ import { validateReport, verifyReport } from './index.mjs';
 
 const HTML_ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => HTML_ENTITIES[character]);
-const cell = (value) => escapeHtml(value).replace(/\\/g, '\\\\').replace(/([`*_[\]{}()#+!|])/g, '\\$1').replace(/\r?\n/g, ' ');
+const cell = (value) => escapeHtml(value).replace(/\\/g, '\\\\').replace(/([`*_[\]{}()#+!|])/g, '\\$1').replace(/\r\n?|\n/g, ' ');
 const json = (value) => JSON.stringify(value, null, 2);
 const statusNames = { pass: 'Passed', regression: 'Regression', 'baseline-drift': 'Baseline drift', fixed: 'Fixed', error: 'Execution error' };
 

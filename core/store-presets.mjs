@@ -16,14 +16,14 @@ export function normalizeStoreSetup(value = {}) {
   const fields = ['schemaVersion', 'storeName', 'preset', 'currency', 'mode', 'policy'];
   for (const key of Object.keys(value)) if (!fields.includes(key)) throw new Error(`Unknown store setup field: ${key}.`);
   if (Object.hasOwn(value, 'schemaVersion') && value.schemaVersion !== 1) throw new Error('Store setup schemaVersion must be 1.');
-  const preset = value.preset ?? 'retail';
+  const preset = Object.hasOwn(value, 'preset') ? value.preset : 'retail';
   if (!STORE_PRESETS.some(item => item.id === preset)) throw new Error('Store preset must be retail, digital, subscription, or custom.');
-  const currency = value.currency ?? 'USD';
+  const currency = Object.hasOwn(value, 'currency') ? value.currency : 'USD';
   const currencyCheck = validateCurrency(currency);
   if (!currencyCheck.valid) throw new Error(currencyCheck.errors.join(' '));
-  const storeName = value.storeName ?? 'My store';
+  const storeName = Object.hasOwn(value, 'storeName') ? value.storeName : 'My store';
   if (typeof storeName !== 'string' || !storeName.trim() || storeName.length > 100 || /[\u0000-\u001f\u007f]/.test(storeName)) throw new Error('Store name must contain 1–100 characters without control characters.');
-  const mode = value.mode ?? 'adapter';
+  const mode = Object.hasOwn(value, 'mode') ? value.mode : 'adapter';
   if (!['adapter', 'snapshot'].includes(mode)) throw new Error('Store mode must be adapter or snapshot.');
   const factor = 10 ** currencyMinorUnits(currency) / 100;
   const defaults = {
@@ -33,9 +33,10 @@ export function normalizeStoreSetup(value = {}) {
     maxCouponDiscountCents: Math.round(DEFAULT_POLICY.maxCouponDiscountCents * factor),
     ...(preset === 'digital' ? { freeShippingThresholdCents: 0, shippingFeeCents: 0, returnWindowDays: 14, restockingFeeBps: 0 } : {}),
   };
-  if (value.policy !== undefined && (!isRecord(value.policy) || !isJsonValue(value.policy, { maxDepth: 1 }))) throw new Error('Store policy overrides must be a plain JSON object.');
-  for (const key of Object.keys(value.policy ?? {})) if (!POLICY_FIELDS.includes(key)) throw new Error(`Unknown policy field: ${key}.`);
-  const policy = { ...defaults, ...value.policy };
+  const overrides = Object.hasOwn(value, 'policy') ? value.policy : {};
+  if (!isRecord(overrides) || !isJsonValue(overrides, { maxDepth: 1 })) throw new Error('Store policy overrides must be a plain JSON object.');
+  for (const key of Object.keys(overrides)) if (!POLICY_FIELDS.includes(key)) throw new Error(`Unknown policy field: ${key}.`);
+  const policy = { ...defaults, ...overrides };
   const policyCheck = validatePolicy(policy);
   if (!policyCheck.valid) throw new Error(policyCheck.errors.join(' '));
   return { schemaVersion: 1, storeName: storeName.trim(), preset, currency, mode, policy };

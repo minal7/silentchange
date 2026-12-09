@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { canonicalJson, validateInput } from '../core/index.mjs';
 import { isRecord } from '../core/policy.mjs';
 import { isJsonValue, jsonByteLength, MAX_OUTPUT_BYTES, MAX_REPORT_BYTES } from '../core/json.mjs';
+import { parseJsonBytes } from './json-file.mjs';
 
 /** Read outputs previously observed by another tool; no adapter code is executed. */
 export async function readSnapshot(path) {
@@ -13,8 +14,7 @@ export async function readSnapshot(path) {
   if (info.size > MAX_REPORT_BYTES) throw new Error('Snapshot exceeds the 5 MB size limit.');
   const data = await readFile(absolute);
   if (data.byteLength > MAX_REPORT_BYTES) throw new Error('Snapshot exceeds the 5 MB size limit.');
-  let snapshot;
-  try { snapshot = JSON.parse(data.toString('utf8')); } catch { throw new Error('Snapshot file is not valid JSON.'); }
+  const snapshot = parseJsonBytes(data, 'Snapshot file');
   if (!isRecord(snapshot) || !isJsonValue(snapshot, { maxDepth: 16 }) || snapshot.schemaVersion !== 1
     || Object.keys(snapshot).some(key => !['schemaVersion', 'observations'].includes(key))
     || !Array.isArray(snapshot.observations) || !snapshot.observations.length || snapshot.observations.length > 1000) {

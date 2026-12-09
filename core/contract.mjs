@@ -60,7 +60,7 @@ export const DEFAULT_CONTRACT = deepFreeze({
  */
 export function createContract(policy, options = {}) {
   assertPolicy(policy);
-  const currency = options.currency ?? 'USD';
+  const currency = options.currency === undefined ? 'USD' : options.currency;
   const currencyValidation = validateCurrency(currency);
   if (!currencyValidation.valid) throw new Error(currencyValidation.errors.join(' '));
   const money = amount => formatMoney(amount, currency);
@@ -138,8 +138,9 @@ export function createContract(policy, options = {}) {
     if (id === 'coupon-above-cap' || id === 'coupon-at-cap') scenario.name = `Coupon discount on a ${money(scenario.input.subtotalCents)} order`;
   }
   const contract = {
-    id: options.id ?? DEFAULT_CONTRACT.id, name: options.name ?? DEFAULT_CONTRACT.name,
-    version: options.version ?? DEFAULT_CONTRACT.version + 1,
+    id: options.id === undefined ? DEFAULT_CONTRACT.id : options.id,
+    name: options.name === undefined ? DEFAULT_CONTRACT.name : options.name,
+    version: options.version === undefined ? DEFAULT_CONTRACT.version + 1 : options.version,
     description: 'Human-edited business policy. Assertions were regenerated from the approved terms; review the example inputs and expected outputs before using this contract.',
     ...(options.currency !== undefined ? { currency } : {}),
     policy: approved, rules: rulesFor(approved, currency), scenarios,
