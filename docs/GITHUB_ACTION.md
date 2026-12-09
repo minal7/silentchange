@@ -57,16 +57,15 @@ examples, not measurements of a coding model.
 
 ## Use it in another repository
 
-The reviewed remote action is pinned to this exact commit:
+Use the public source release for a first setup:
 
 ```yaml
-uses: minal7/silentchange@570130ae356f137242a12a73ed1150732763b706
+uses: minal7/silentchange@v0.2.0
 ```
 
-External repositories can use it after the repository is publicly available, or
-through authorized private-repository access with the applicable GitHub Actions
-sharing settings. This is a reviewed commit pin; it does not imply that a public
-release or version tag has been published.
+For maintained CI, resolve that release to its full commit SHA, review the source,
+and pin `uses` to that SHA. The [release page](https://github.com/minal7/silentchange/releases/tag/v0.2.0)
+identifies the published revision.
 
 A complete local setup is also available: extract the source download into
 `.github/actions/silentchange/` in the consuming repository, preserving its
@@ -173,12 +172,9 @@ literal shell-metacharacter filenames, output preservation, and error policies.
 The repository CI includes a job for the real composite action on GitHub, including
 an intentionally failing comparison whose outputs must remain available.
 
-[GitHub Actions run 48171178890](https://github.com/minal7/silentchange/actions/runs/48171178890)
-passed the Node.js 22, 24, and 26 jobs and the composite-action job for reviewed
-commit [`570130ae356f137242a12a73ed1150732763b706`](https://github.com/minal7/silentchange/commit/570130ae356f137242a12a73ed1150732763b706).
-This verifies that revision of the application, engine, CLI, and Action. Later
-revisions need their own successful workflow run; this result does not certify
-subsequent media, documentation, packaging, or code changes.
+The [repository workflow](https://github.com/minal7/silentchange/actions/workflows/ci.yml)
+checks each source revision. Match its head commit to the revision you adopt;
+a green result for an older commit does not verify later changes.
 
 The CI matrix targets Node.js 22, 24, and 26. External actions are pinned to full
 commit SHAs. When updating a pin, verify the corresponding official release and

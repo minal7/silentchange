@@ -10,12 +10,10 @@ rules from source code.
 Use Node.js 22.12 or later. From a source checkout or extracted source archive:
 
 ```sh
-npm ci
-npm run compare -- --help
+node cli/silentchange.mjs --help
 ```
 
-The engine and CLI have no runtime package dependencies. After obtaining the
-source, `node cli/silentchange.mjs --help` can also run directly. The React app's
+The engine and CLI have no runtime package dependencies or install step. The React app's
 development and production builds require the installed dependencies.
 
 ### Use the packaged executable
@@ -25,12 +23,12 @@ tarball without publishing anything:
 
 ```sh
 npm pack --ignore-scripts
-npm exec --yes --package ./silentchange-0.1.0.tgz -- silentchange --version
-npm exec --yes --package ./silentchange-0.1.0.tgz -- silentchange --fixture safe-refactor
+npm exec --yes --package ./silentchange-0.2.0.tgz -- silentchange --version
+npm exec --yes --package ./silentchange-0.2.0.tgz -- silentchange --fixture safe-refactor
 ```
 
 Use the actual filename printed by `npm pack` if the package version has changed.
-The equivalent `npx` form is `npx --yes --package ./silentchange-0.1.0.tgz silentchange --help`.
+The equivalent `npx` form is `npx --yes --package ./silentchange-0.2.0.tgz silentchange --help`.
 These examples use the local tarball and do not assume that a package has been
 published under this name on npm. `npm run test:package` verifies a real offline
 tarball install, the executable, exit codes, and ESM library imports.
@@ -52,6 +50,66 @@ excludes installed dependencies, build output, private workspace metadata,
 environment files, reports, and the generated archive. Sorted entries and fixed
 timestamps make repeat runs reproducible for unchanged inputs with the same
 Node.js compression implementation. Packaging is a separate step from building.
+
+## Start with one rule
+
+The initializer creates a small, runnable example that a person or coding agent
+can inspect before wiring real application code. From a SilentChange checkout:
+
+```sh
+node cli/silentchange.mjs init
+node cli/silentchange.mjs doctor
+```
+
+Both commands accept one optional directory, such as `init checks` followed by
+`doctor checks`. The default is `.silentchange` in the current working directory.
+When using a separate SilentChange checkout or vendored runtime, invoke that
+checkout's CLI path while working in your application directory.
+
+`init` writes six files into a **new** folder:
+
+| File | Purpose |
+| --- | --- |
+| `contract.json` | One shipping rule with below, exact, and above-threshold inputs and independently written expected values |
+| `baseline.mjs` | A standalone adapter that meets the example promise |
+| `candidate.mjs` | A deliberately changed adapter that charges shipping at the exact threshold |
+| `README.md` | Commands, expected outcomes, and steps for replacing the examples with real logic |
+| `github-action.example.yml` | An inactive workflow example to review and copy after integration |
+| `.gitignore` | Keeps the starter's generated `reports/` directory out of version control |
+
+The starter checks three scenarios. Run its controls separately:
+
+```sh
+# Negative control: exits 1, saves a report with 2 passed and 1 regression.
+node cli/silentchange.mjs --baseline .silentchange/baseline.mjs --candidate .silentchange/candidate.mjs --contract .silentchange/contract.json --format html --out .silentchange/reports/regression.html
+```
+
+```sh
+# Positive control: exits 0, with all 3 scenarios passed.
+node cli/silentchange.mjs --baseline .silentchange/baseline.mjs --candidate .silentchange/baseline.mjs --contract .silentchange/contract.json --format html --out .silentchange/reports/passing.html
+```
+
+The generated commands use POSIX shell quoting so spaces and literal shell
+characters in folder names remain part of the path. On Windows, invoke the same
+options using your shell's quoting rules.
+
+`init` never overwrites an existing directory, file, or symbolic link, including
+an empty directory. It has no `--force` option. The parent directory must already
+exist. If a write fails after creating the new folder, it reports the error and
+leaves the partial folder for inspection; it does not delete files during cleanup.
+
+`doctor` validates the Node.js version, JSON contract, and the presence of both
+adapter files. It exits **0** when those checks pass and **2** when a setup check
+fails. It **does not execute or import adapters**: a comparison must still verify
+their imports, `evaluate(input)` exports, and behavior. Passing preflight or
+passing the starter is not evidence that your application's rules are covered.
+
+Replace the baseline and candidate implementations with calls to the actual
+versions you intend to compare, review expected values independently, and verify
+that a deliberate reversible mutation is detected. The generated GitHub workflow
+uses `minal7/silentchange@v0.2.0`; review that release and pin its full commit SHA
+when adopting it in production. The composite action sets up Node.js 24. Install
+your application's dependencies before the action when required.
 
 ## Controlled fixtures
 

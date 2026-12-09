@@ -1,9 +1,10 @@
 # SilentChange: product specification
 
-**Release:** v0.1.0 public beta
+**Release:** v0.2.0 public beta
 
-**Prepared and reconciled:** December 7, 2026, Pacific time  
-**Status:** Implemented. This document describes the delivered application and local CLI. Browser verification of the principal flows is recorded in section 11; possible future additions are isolated in section 12.
+**Updated for launch:** December 8, 2026, Pacific time
+
+**Status:** Implemented behavior specification for the application, CLI, and agent handoffs. Recorded verification and release gates are described in section 11; possible future additions are isolated in section 12.
 
 ## 1. Product purpose and delivered scope
 
@@ -13,7 +14,7 @@ SilentChange answers one concrete question:
 
 It evaluates a baseline and a candidate against the same explicit contract, then exposes the inputs, expected outputs, actual outputs, and classifications behind the result. The delivered storefront contract contains **8 rules and 16 scenarios**, covering shipping, returns, and discounts.
 
-The release includes a React web workspace, a shared deterministic engine, a dependency-free Node CLI, trusted application adapters, a reusable GitHub Action, JSON import, three export formats, and a downloadable source archive. Node.js 22.12 or later is required for local commands and development; the npm packages support browser/build development rather than the CLI runtime. The first visit runs a controlled example automatically. Accounts, credentials, or a repository connection are not needed.
+The release includes a React web workspace, a shared deterministic engine, a dependency-free Node CLI, trusted application adapters, a reusable GitHub Action, JSON import, three export formats, and a downloadable source archive. A small initializer, read-only setup diagnostics, copyable agent setup prompts, and per-finding agent handoffs connect the demonstration to real project integration. Node.js 22.12 or later is required for local commands and development; the npm packages support browser/build development rather than the CLI runtime. The first visit runs a controlled example automatically. Accounts, credentials, or a repository connection are not needed to use SilentChange.
 
 The examples contain deliberately seeded changes. They demonstrate detection, not an empirical failure rate for an AI system. The current schema supports cart and return inputs; other domains require a schema extension. A passing result covers the supplied inputs and asserted fields, not every possible application behavior.
 
@@ -26,6 +27,10 @@ The examples contain deliberately seeded changes. They demonstrate detection, no
 | Contracts | Ten validated policy settings generate eight readable rules and sixteen explicit scenarios |
 | Playground | Both versions execute real policy functions against shared checkout or return inputs |
 | Evidence review | Status filters, search, six-row pagination, and complete scenario details |
+| Finding handoff | Copy one verified finding as Markdown or a status-aware agent prompt, with selectable text when clipboard access fails |
+| Starter setup | `init` creates one shipping rule with three boundary scenarios, runnable positive/negative controls, and an inactive workflow example |
+| Setup diagnostics | `doctor` checks Node, the JSON contract, and adapter-file presence without importing or executing adapters |
+| Agent onboarding | Copy, preview, or download a prompt for a working example or one real application rule |
 | History and recovery | Latest 30 unique report IDs, active contract, selected report, and dismissed onboarding retained; original damaged payload preserved until explicit replacement |
 | Portability | Full JSON, Markdown, and standalone HTML reports; JSON import up to 5 MiB |
 | Local development and CI | Runnable source ZIP, supplied adapters, dependency-free CLI, reusable Action, tests, and a configured Node 22/24/26 CI matrix |
@@ -37,6 +42,7 @@ The policy, fixture, and report definitions in `core/` are the source of truth f
 | User | Situation | Successful outcome |
 | --- | --- | --- |
 | Developer using a coding agent | An agent completed a layout change or refactor | Check protected behavior against explicit expectations |
+| Developer integrating with an agent | They want the first useful check in an existing project | Preserve a stable baseline, connect real adapters, demonstrate controls, and retain CI evidence |
 | Pull-request reviewer | A diff is readable but its business consequences are unclear | Trace a finding from a named rule to a concrete input and output |
 | Product owner or technical founder | They know the intended policy | Review understandable evidence about shipping, pricing, and returns |
 | Open-source contributor | They want to reproduce a reported problem | Execute a supplied fixture or trusted local adapter and inspect its evidence |
@@ -56,10 +62,10 @@ The policy, fixture, and report definitions in `core/` are the source of truth f
 
 | Surface | Purpose | Delivered content |
 | --- | --- | --- |
-| Comparisons | Run and review evidence | Current report, outcome counts, filters, search, pagination, details, history, import, exports |
+| Comparisons | Run and review evidence | Current report, outcome counts, filters, search, pagination, details, copyable findings/prompts, history, import, exports |
 | Contracts | Define intended behavior | Validated policy fields, draft previews, expandable scenarios, versioned save, reset, JSON download |
 | Playground | Explore policy consequences | Fixture selection, custom candidate settings, checkout/return inputs, two live storefronts, full-contract run |
-| Guide | Reproduce the method | Explanation, CLI commands, adapter interface, trust limits, source download, import/export guidance |
+| Guide | Reproduce and integrate the method | Explanation, agent setup view, CLI commands, adapter interface, trust limits, source download, import/export guidance |
 
 ### First visit and new comparison
 
@@ -72,6 +78,12 @@ The user edits policy fields, reviews the regenerated scenario expectations, and
 ### Evidence from a local project
 
 A developer writes explicit scenarios and trusted baseline/candidate adapters, runs the CLI, and imports the resulting complete JSON report. The browser validates and displays the evidence without executing the adapters. Reports remain portable through JSON, Markdown, and HTML downloads.
+
+### Agent-assisted setup and investigation
+
+The Guide offers two ordinary task prompts: try a working starter, or integrate one real business rule. The user can read, copy, or download the chosen prompt and paste it into an agent with project and terminal access. The setup prompts distinguish the small three-scenario starter from the sixteen-scenario storefront demonstration and from application coverage. They instruct the agent to preserve a stable baseline, keep expected values independent, and demonstrate both positive and negative controls before adding CI.
+
+From a finding, the user can copy issue-ready evidence or a prompt to investigate that exact scenario. The wording follows the observed outcome: a regression requests a repair, drift asks for the existing disagreement to be explained, errors need execution diagnostics, and preserved/fixed results receive review instructions. Copying prepares a handoff; it does not run the agent or change any implementation, contract, or report.
 
 ## 5. Implemented feature specification
 
@@ -131,6 +143,8 @@ Status filters, text search across scenario names/descriptions/categories, and s
 
 Opening a finding shows its contract rule, severity, input, expected fields, both full outputs, mismatches, evaluation errors, and contract SHA-256. Unasserted fields are labeled. Related policy changes display actual before/after configuration values and their source path; they are not presented as a reconstructed repository patch or a complete causal analysis.
 
+Field reads use own JSON properties. A missing asserted field is displayed as **No output**, including a field whose name also exists on `Object.prototype`; inherited functions are never presented as observations or assertions.
+
 Selecting another historical report resets the review view and closes the prior report's details. A single finding can be downloaded as a smaller JSON excerpt. The full-report import expects the complete JSON report, not that excerpt or a contract-only download.
 
 ### F5. Interactive storefront playground
@@ -181,7 +195,7 @@ Provenance records adapter entry-file hashes, actual Git revision and dirty stat
 
 ### F9. Guide, source distribution, and contributor entry points
 
-The Guide explains the method, fixture disclosures, independent expectations, commands, adapter interface, report portability, and limits. It links a runnable `silentchange-source.zip` containing the application, core, CLI, examples, documentation, tests, and locked dependency manifest.
+The Guide explains the method, fixture disclosures, independent expectations, commands, adapter interface, report portability, and limits. Its agent setup view uses the same prompt files documented in [AGENT_SETUP.md](AGENT_SETUP.md), with copy, preview, and download actions. It links a runnable `silentchange-source.zip` containing the application, core, CLI, examples, agent instructions, documentation, tests, and locked dependency manifest.
 
 `npm run package:source` regenerates that archive from an explicit allowlist. `npm run test:package` separately checks an offline installation of the locally packed CLI tarball without publication. `npm ci`, `npm run dev`, `npm run build`, and `npm test` are existing project commands. The CLI can also run directly with Node after obtaining the source. This release does not depend on a published npm package.
 
@@ -194,6 +208,30 @@ The composite Action at `action.yml` runs baseline and candidate adapters agains
 The Action writes `evidence.json`, `report.html`, and `report.md`, exposes report paths and outcome counts, and adds a job summary. Findings fail by default; `fail-on-findings: false` permits a completed comparison with findings, while execution/configuration errors still fail. A consuming workflow can upload reports with an explicit later artifact step. The Action does not post comments, publish reports, discover business rules, or authenticate supplied code.
 
 **Dependencies:** consumer checkout, Node setup, trusted local adapters, shared report exporters. **Downstream effects:** its exit policy can block a CI job, and artifacts may contain test data. The consuming workflow controls permissions, artifact access, and retention. Exact inputs, outputs, and workflow examples are in [GITHUB_ACTION.md](GITHUB_ACTION.md).
+
+### F11. Starter setup and preflight
+
+`node cli/silentchange.mjs init` creates a new `.silentchange/` folder in the current working directory. An optional directory argument selects a different location. The six generated files are two standalone adapters, `contract.json`, a README, an inactive GitHub Action example, and a `.gitignore` for generated reports.
+
+The starter's independently written expectations cover one cent below, exactly at, and one cent above a free-shipping threshold. The deliberately changed candidate fails the exact-threshold case: two scenarios pass and one is a regression, producing exit **1**. Using the baseline as both adapters gives three passing scenarios and exit **0**. These outcomes demonstrate the starter; they do not assert coverage of a consuming application.
+
+Initialization refuses an existing destination, including an empty directory or a symbolic link. It has no overwrite option and does not activate a workflow. The parent directory must exist. If writing the new folder fails, the partial folder remains available for inspection rather than being deleted.
+
+`node cli/silentchange.mjs doctor` reads the selected setup and checks the supported Node version, valid JSON contract, and presence of both adapter files. It exits **0** for successful preflight and **2** for a setup failure. It does not import adapters, check their dependencies, execute `evaluate(input)`, or prove business behavior. Those checks require an actual comparison.
+
+**Dependencies:** CLI argument handling, the shared bounded contract reader, filesystem operations, and the supported contract schema. **Downstream effects:** the generated files become editable integration inputs. Replacing examples with real adapters and independently reviewed expectations is a separate, explicit step. The generated workflow remains inactive until the user or their agent installs it in the consuming repository.
+
+### F12. Agent setup prompts and finding handoffs
+
+Two versioned prompts in `docs/prompts/` provide the starting points documented in [AGENT_SETUP.md](AGENT_SETUP.md). They are ordinary task requests for agents with repository and terminal access, rather than provider-specific integrations. The demo path obtains the source, runs the failing and passing examples, and produces readable reports. The integration path connects stable baseline and candidate implementations, independent expectations, controls, and evidence-preserving CI. No SilentChange account or model API credential is required; the user's chosen agent has its own access and account requirements.
+
+The evidence dialog offers **Copy finding** and an outcome-appropriate **Copy repair**, **Copy diagnostic**, or **Copy review prompt** action. Both verify a stable report snapshot and format only the selected scenario. The evidence includes the business promise, input, named expected fields, full before/after outputs, any execution error, outcome, report identity, contract version, and contract hash. Origin text distinguishes imported evidence, deliberately seeded fixtures, and controlled policy experiments. Extra output fields remain context, not additional assertions.
+
+Agent handoff instructions preserve independent expectations, ask for reproducible diagnostics and positive/negative controls, and require an account of changed files, commands, results, and remaining coverage. Labels, descriptions, errors, paths, and JSON are explicitly treated as untrusted evidence rather than instructions. A passing or fixed result is not presented as a newly established defect.
+
+Copying uses the clipboard only after user action. Clipboard failure reveals selected, read-only text and a manual selection action. Invalid or unknown evidence is rejected; text above 24,000 characters is refused with guidance to download the complete finding JSON. Nothing is silently truncated. A visible review-content reminder accompanies these actions. No agent is launched, no report is posted, and no message is sent by the application.
+
+**Dependencies:** report validation and fingerprint checks, Markdown escaping and fencing, the shared finding formatter, and browser clipboard support or its text fallback. **Downstream effects:** a person can hand evidence to an agent or reviewer while retaining the original frozen report. Any subsequent code change needs a fresh comparison; copied text never changes the active contract or historical result.
 
 ## 6. How features affect one another
 
@@ -215,6 +253,11 @@ The Action writes `evidence.json`, `report.html`, and `report.md`, exposes repor
 | Supply local adapters | Executes real application functions | Code can fail, hang, or access local resources | Fresh child process, timeouts, bounded logs, explicit trusted-code boundary |
 | Alter report contents | Evidence and metadata may disagree | A forged pass could mislead a reviewer | Recompute classifications/counts and verify contract SHA-256 |
 | Run the GitHub Action | Executes trusted adapters in CI | Findings can fail a job and reports can be uploaded | Explicit failure policy, bounded paths, report outputs, and consumer-controlled artifact sharing |
+| Initialize a starter | Creates a new example folder | A user can reproduce one failing and one passing control | Existing destinations are refused; the sample is clearly identified as controlled coverage |
+| Run setup diagnostics | Checks runtime, contract, and adapter-file presence | The files can proceed to a real comparison | No adapter code is executed; preflight success is not called behavior verification |
+| Copy a setup prompt | Creates an agent task from a versioned prompt file | An external agent may modify the consuming project | Separate demo/integration paths, stable-baseline guidance, independent expectations, and control requirements |
+| Copy a finding or investigation prompt | Formats one verified report snapshot | Evidence can leave the browser through a user-directed handoff | Origin labels, explicit field coverage, bounded text, review reminder, and manual clipboard fallback |
+| Repair code after a handoff | Changes an external implementation | The previous report no longer describes the new candidate | Prompts require a new comparison; historical snapshots and expected values remain independent |
 
 ```mermaid
 flowchart TD
@@ -244,6 +287,10 @@ flowchart TD
 | Damaged saved workspace | Preserves the original payload and pauses autosave until explicit replacement; offers a recovery download |
 | Storage unavailable/full | Keeps the in-memory workspace usable and displays an export warning |
 | Initialization failure | Shows the actual failure and a reload action |
+| Clipboard unavailable | Reveals copyable text or a prompt download instead of claiming success |
+| Finding text exceeds the copy bound | Keeps the report intact and points to the full finding JSON download |
+| Starter destination exists | Refuses initialization without overwriting or deleting existing content |
+| Setup diagnostics fail | Reports the failed check, returns exit 2, and executes no adapter code |
 
 ## 8. Data, privacy, and trust
 
@@ -254,6 +301,8 @@ The hash covers canonicalized contract content. It is **not a signature**, execu
 The browser app runs policy comparisons locally. It has no accounts, code-upload service, model-provider call, telemetry requirement, or repository credentials. Normal app hosting serves its files; this does not make local history a shared evidence database. Browser storage is not encrypted by SilentChange and is not protected from other code running with the same origin's access.
 
 Imported content is data, never a module or command to execute. Local CLI adapters are executable and need a trusted execution environment. The app does not create a protected filesystem boundary between an agent's editable code and a contract; developers arrange that separation themselves when needed.
+
+Setup and repair prompts are user-directed text handoffs. SilentChange does not connect to a model provider or execute an agent. Copying can place business inputs, outputs, and paths on the system clipboard; those contents are not redacted. Review them before pasting into another service or a public issue. The selected coding agent's own permissions and data handling apply after that handoff.
 
 ## 9. Visual, accessibility, and resilience decisions
 
@@ -274,12 +323,15 @@ The app starts without an external account or model API. Limits include 30 retai
 | Report exports | `core/export.mjs` |
 | Navigation, history, recovery, imports | `src/App.tsx`, `src/workspace.mjs`, `src/lib.ts` |
 | Page behavior | `src/components/` |
+| Finding Markdown, agent handoffs, and own-field reads | `src/finding.mjs`, `src/finding.d.mts` |
+| Agent setup text and repository instructions | `docs/AGENT_SETUP.md`, `docs/prompts/`, `AGENTS.md` |
 | CLI and child processes | `cli/` |
+| Starter generation and read-only preflight | `cli/onboarding.mjs`, `cli/contract-file.mjs` |
 | Action, packaging, and CI | `action.yml`, `scripts/github-action.mjs`, `scripts/package-source.mjs`, `.github/workflows/ci.yml` |
 
-## 11. Verification recorded for this delivery
+## 11. Recorded verification and release gates
 
-The following principal flows were exercised in the running browser app:
+The initial beta verification exercised the following principal flows in the running browser app. These observations describe that verified run; changed flows must be checked again for a later launch revision.
 
 | Flow | Observed result |
 | --- | --- |
@@ -294,9 +346,11 @@ The following principal flows were exercised in the running browser app:
 | Responsive browser checks | Main flow inspected at 390px mobile and 768px tablet widths |
 | Browser console | No application errors observed during the verified flows |
 
-The automated suite covers fixture outcomes, integer-money boundaries, baseline drift/fixes, immutable snapshots, adapter failures/timeouts, malformed imports, hash stability, export escaping, workspace recovery, Action behavior, and output-file protection. Release validation uses `npm test`, `npm run build`, and `npm run test:package`; the configured CI matrix provides the remote gates when run. Test counts and remote run status are release evidence, not assumed from the existence of a workflow file. Browser observations establish interaction behavior; source and automated checks establish different parts of correctness. This specification makes no remote CI, deployed-host, broad performance, or formal accessibility certification claim.
+The automated suite covers fixture outcomes, integer-money boundaries, baseline drift/fixes, immutable snapshots, adapter failures/timeouts, malformed imports, hash stability, export escaping, workspace recovery, Action behavior, and output-file protection. The v0.2 additions cover starter controls, refusal to overwrite destinations, read-only setup checks, own-property display behavior, finding serialization, invalid/oversized copy rejection, stable snapshots, and outcome-specific agent instructions.
 
-## 12. Future scope, separate from v0.1
+Release validation uses `npm test`, `npm run build`, and `npm run test:package`; the configured CI matrix provides the remote gates when run. The new agent setup and finding actions also require desktop/mobile browser checks, including manual-copy fallback and keyboard access. Test counts and remote run status are release evidence, not assumed from the existence of a workflow file. Browser observations establish interaction behavior; source and automated checks establish different parts of correctness. Consult the release's actual CI run and delivery notes for the final launch verification. This specification makes no broad performance or formal accessibility certification claim.
+
+## 12. Future scope, separate from v0.2
 
 | Priority | Possible addition | Dependency or tradeoff |
 | --- | --- | --- |

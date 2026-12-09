@@ -1,6 +1,6 @@
 # SilentChange architecture
 
-**Status:** Implemented public-beta architecture for application v0.1.0, engine v1.0.0, report schema 1. This document describes the delivered source rather than an implementation proposal.
+**Status:** Implemented public-beta architecture for application v0.2.0, engine v1.0.0, report schema 1. This document describes the delivered source rather than an implementation proposal.
 
 ## System shape
 
