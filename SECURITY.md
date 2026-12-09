@@ -14,7 +14,7 @@ Once a private channel is established, provide the affected commit/version, envi
 
 ## Scope and maintenance
 
-This policy covers the current public-beta source on the default branch and the v0.1 release line. There is no long-term-support or guaranteed response-time commitment. Use the latest reviewed revision and inspect its change history when adopting updates.
+This policy covers the current public-beta source on the default branch and the v0.2 release line. There is no long-term-support or guaranteed response-time commitment. Use the latest reviewed revision and inspect its change history when adopting updates.
 
 Examples of relevant reports include imported data executing code, unsafe HTML/Markdown export, unexpected data disclosure, validation bypass that fabricates a passing classification, destructive workspace recovery, or an Action writing outside its intended checkout boundary.
 

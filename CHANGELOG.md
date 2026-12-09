@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0 — Public launch
+
+- Added copyable setup prompts for coding agents, a dedicated agent setup view, and repository instructions in `AGENTS.md`.
+- Added dependency-free `init` scaffolding and read-only `doctor` diagnostics, with runnable passing and deliberately failing controls.
+- Added per-finding Markdown and agent repair prompts, including explicit provenance, expected values, and clipboard fallback.
+- Fixed inherited object properties being displayed as actual output or an asserted field in the evidence inspector.
+- Improved secondary-text contrast, mobile setup controls, project metadata, and launch documentation.
+- Updated the launch film to show agent setup and the evidence-to-agent handoff.
+
 ## 0.1.0 — beta (unreleased)
 
 ### Added

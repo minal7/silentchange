@@ -21,6 +21,24 @@ npm run dev
 
 The npm packages are development dependencies. The repository CI is configured for Node 22, 24, and 26; consult the actual runs for the revision you are reviewing.
 
+### Work with a coding agent
+
+Repository-specific implementation guidance is in [AGENTS.md](AGENTS.md). To try
+SilentChange or connect it to another application, use the reviewed task prompts
+in [the agent setup guide](docs/AGENT_SETUP.md). The browser Guide offers the same
+prompts with preview, copy, and download actions.
+
+The CLI's `init` command creates a new controlled starter folder; `doctor` checks
+its runtime, contract, and adapter files without executing them. Demonstrate the
+starter's failing and passing controls, then connect real application logic before
+claiming application coverage. See [the CLI reference](docs/CLI.md#start-with-one-rule)
+for exact commands and overwrite behavior.
+
+For an existing finding, the evidence dialog can copy Markdown or an
+outcome-specific agent prompt. Review the data before sharing it. A repair should
+preserve the independent expectation, include a relevant passing control, and
+produce a new comparison; it should not rewrite a historical report.
+
 ## Before submitting a change
 
 Run the checks relevant to your change, then the release gates:
@@ -41,6 +59,12 @@ npm run test:package
 `package:source` creates the downloadable source ZIP. `test:package` tests an offline installation of the npm tarball; it does not publish a package or replace a fresh-source browser check.
 
 Exercise a changed UI flow in a browser at desktop and mobile widths. Check keyboard access, dialog focus, readable evidence, empty/error states, and recovery where relevant. A build alone does not show that an interaction works.
+
+Changes to setup or agent handoff text should keep the documented commands,
+starter outputs, packaged prompt files, and browser copy/download content aligned.
+Check both ordinary clipboard use and the selectable-text fallback when modifying
+the copy flow. Findings, execution errors, preserved behavior, and fixes need
+appropriate instructions rather than a single assumed regression narrative.
 
 For Action changes, exercise the runner and its input/output paths, preserve the expected distinction between findings and execution errors, and follow [the Action guide](docs/GITHUB_ACTION.md). Do not add workflow permissions or publishing side effects without a concrete need.
 
@@ -94,6 +118,11 @@ Do not attach a raw customer report or browser recovery file before reviewing it
 Keep the README quickstart runnable from a fresh checkout. Avoid a dependency installation in examples that use only the built-in CLI. Update product and architecture docs when state, schemas, import limits, or trust boundaries change. Add user-visible changes to [CHANGELOG.md](CHANGELOG.md).
 
 The source ZIP uses an explicit allowlist. New top-level release files and new source extensions may need to be added to `scripts/package-source.mjs`. Regenerate the ZIP after source and documentation are final, then verify the extracted package. Do not include private workspaces, credentials, generated customer reports, or installed dependencies.
+
+Keep `AGENTS.md`, the agent setup guide, and the files in `docs/prompts/` available
+in the relevant release artifacts. If a prompt names a release tag or commit,
+verify that the revision exists and that its commands work before publishing the
+prompt. A planned tag is not a runnable source reference until it has been created.
 
 ## License
 

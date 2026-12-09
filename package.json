@@ -1,6 +1,6 @@
 {
   "name": "silentchange",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Catch business-rule regressions with explicit contracts and reproducible before-and-after evidence.",
   "type": "module",
   "license": "MIT",
@@ -24,7 +24,10 @@
     "README.md",
     "LICENSE",
     "docs/CLI.md",
-    "docs/GITHUB_ACTION.md"
+    "docs/GITHUB_ACTION.md",
+    "AGENTS.md",
+    "docs/AGENT_SETUP.md",
+    "docs/prompts"
   ],
   "scripts": {
     "dev": "vite",
@@ -58,5 +61,13 @@
     "github-actions",
     "testing",
     "ai-coding"
-  ]
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/minal7/silentchange.git"
+  },
+  "homepage": "https://silentchange.fubg.chatgpt.site",
+  "bugs": {
+    "url": "https://github.com/minal7/silentchange/issues"
+  }
 }
