@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -22,6 +22,8 @@ import {
   ListFilter,
   X,
   Loader2,
+  Clipboard,
+  Sparkles,
 } from 'lucide-react';
 import type {
   ComparisonReport,
@@ -41,6 +43,7 @@ import {
   simpleInput,
 } from '../lib';
 import { CategoryIcon, EmptyState, Modal, Status } from './UI';
+import { findingToMarkdown, findingToRepairPrompt, ownValue } from '../finding.mjs';
 
 type Filter = 'all' | ResultStatus;
 const priority: Record<ResultStatus, number> = {
@@ -598,6 +601,40 @@ function EvidenceModal({
   result: ScenarioResult;
   onClose: () => void;
 }) {
+  const [copying, setCopying] = useState(false);
+  const [copyStatus, setCopyStatus] = useState('');
+  const [copyFallback, setCopyFallback] = useState<{ label: string; text: string } | null>(null);
+  const fallback = useRef<HTMLTextAreaElement>(null);
+  const repairLabel = result.status === 'pass' || result.status === 'fixed'
+    ? 'Copy review prompt'
+    : result.status === 'error' ? 'Copy diagnostic prompt' : 'Copy repair prompt';
+  async function copyFinding(kind: 'finding' | 'repair') {
+    setCopying(true);
+    setCopyStatus('');
+    setCopyFallback(null);
+    let text: string;
+    try {
+      text = kind === 'finding'
+        ? await findingToMarkdown(report, result.id)
+        : await findingToRepairPrompt(report, result.id);
+    } catch (error) {
+      setCopyStatus(error instanceof Error ? error.message : 'This evidence could not be prepared. Download the finding as JSON.');
+      setCopying(false);
+      return;
+    }
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(text);
+      setCopyStatus(kind === 'finding'
+        ? 'Finding copied. Review the evidence before posting it.'
+        : 'Prompt copied. Review it, then paste it into your coding agent.');
+    } catch {
+      setCopyFallback({ label: kind === 'finding' ? 'Finding Markdown' : 'Agent prompt', text });
+      setCopyStatus('Clipboard access is unavailable. Select and copy the text below, or download the finding as JSON.');
+    } finally {
+      setCopying(false);
+    }
+  }
   const keys = [
     ...new Set([
       ...Object.keys(result.expected),
@@ -677,14 +714,14 @@ function EvidenceModal({
                   >
                     <td>{humanKey(key)}</td>
                     <td>
-                      {key in result.expected ? (
-                        readableValue(key, result.expected[key])
+                      {Object.hasOwn(result.expected, key) ? (
+                        readableValue(key, ownValue(result.expected, key))
                       ) : (
                         <span className="unasserted">Not asserted</span>
                       )}
                     </td>
-                    <td>{readableValue(key, result.baseline?.[key])}</td>
-                    <td>{readableValue(key, result.candidate?.[key])}</td>
+                    <td>{readableValue(key, ownValue(result.baseline, key))}</td>
+                    <td>{readableValue(key, ownValue(result.candidate, key))}</td>
                   </tr>
                 ))}
               </tbody>
@@ -730,10 +767,40 @@ function EvidenceModal({
         </div>
         <p className="modal-note">
           A passing result covers the declared scenarios. It does not prove
-          every behavior in the application.
+          every behavior in the application. Review inputs, outputs, and paths
+          before sharing copied evidence or an agent prompt.
         </p>
+        {copyFallback && (
+          <section className="finding-copy-panel" aria-label="Manual copy">
+            <label htmlFor="finding-copy-text">{copyFallback.label}</label>
+            <textarea
+              ref={fallback}
+              id="finding-copy-text"
+              readOnly
+              autoFocus
+              spellCheck={false}
+              rows={8}
+              value={copyFallback.text}
+              onFocus={(event) => event.currentTarget.select()}
+            />
+            <button
+              className="button secondary"
+              onClick={() => { fallback.current?.focus(); fallback.current?.select(); }}
+            >
+              Select text
+            </button>
+          </section>
+        )}
       </div>
-      <div className="modal-actions">
+      <div className="modal-actions finding-actions">
+        <div className="finding-action-group" aria-busy={copying}>
+          <button className="button secondary" disabled={copying} onClick={() => { void copyFinding('finding'); }}>
+            <Clipboard size={15} /> Copy finding
+          </button>
+          <button className="button secondary" disabled={copying} onClick={() => { void copyFinding('repair'); }}>
+            <Sparkles size={15} /> {repairLabel}
+          </button>
+        </div>
         <button
           className="button secondary"
           onClick={() => {
@@ -756,6 +823,7 @@ function EvidenceModal({
         <button className="button primary" onClick={onClose}>
           Done
         </button>
+        {copyStatus && <p className="finding-copy-status" role="status">{copyStatus}</p>}
       </div>
     </Modal>
   );

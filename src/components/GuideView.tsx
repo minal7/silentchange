@@ -14,9 +14,11 @@ import {
   Terminal,
   Upload,
   GitPullRequest,
+  Bot,
 } from 'lucide-react';
 import { DEFAULT_CONTRACT } from '../../core/index.mjs';
 import { downloadFile } from '../lib';
+import AgentSetupView from './AgentSetupView';
 
 function Code({
   content,
@@ -60,7 +62,7 @@ export default function GuideView({
   onNew: () => void;
   onNotify: (message: string) => void;
 }) {
-  const [section, setSection] = useState('start');
+  const [section, setSection] = useState('setup');
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text);
@@ -82,10 +84,9 @@ export default function GuideView({
     <>
       <section className="page-heading guide-heading">
         <div>
-          <span className="eyebrow">The field guide</span>
-          <h1>Make the promise explicit.</h1>
+          <h1>Make your first check count.</h1>
           <p>
-            A small workflow for catching behavior that quietly slips through.
+            Set up with your agent. Keep the business promise in view.
           </p>
         </div>
         <a
@@ -100,6 +101,7 @@ export default function GuideView({
       <div className="guide-layout">
         <nav className="guide-nav" aria-label="Guide sections">
           {[
+            { id: 'setup', label: 'Agent setup', icon: Bot },
             { id: 'start', label: 'Start here', icon: BookOpen },
             { id: 'code', label: 'Use your own code', icon: Code2 },
             { id: 'github', label: 'GitHub Actions', icon: GitPullRequest },
@@ -119,12 +121,13 @@ export default function GuideView({
           <div className="guide-aside-note">
             <span>Small surface. Clear evidence.</span>
             <p>
-              SilentChange v0.1 checks a storefront’s shipping, returns, and
+              SilentChange v0.2 checks a storefront’s shipping, returns, and
               discount policies.
             </p>
           </div>
         </nav>
         <article className="guide-article">
+          {section === 'setup' && <AgentSetupView onNotify={onNotify} />}
           {section === 'start' && (
             <>
               <div className="guide-article-title">
@@ -239,7 +242,7 @@ export default function GuideView({
               <p>
                 Each adapter exports an <code>evaluate(input)</code> function
                 and returns JSON-compatible output. Wrap the actual business
-                logic you want to compare. The v0.1 input contract supports cart
+                logic you want to compare. The current input contract supports cart
                 and return scenarios; the complete runnable adapters are in{' '}
                 <code>examples/</code>.
               </p>
