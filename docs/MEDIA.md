@@ -1,68 +1,122 @@
 # Launch media
 
-The walkthrough is edited from captures of the actual running SilentChange app.
-It shows the controlled checkout example and its observable results. The seeded
-mutation is a demonstration of the checker, not a coding-model benchmark.
+SilentChange has a **40-second v0.2 launch film** and a retained **32-second
+walkthrough**. The launch film is the current introduction: it includes the agent
+setup and repair-prompt features. The historical walkthrough remains a detailed
+view of the original checkout review and HTML export flow.
 
-Cuts, holds, captions, and playback speed are editorial choices. The video's
-duration and transitions must not be presented as measured execution performance.
-The written [demo guide](DEMO.md) provides the reproducible scenario and commands.
+Both use captures of the actual running application. Their checkout changes are
+controlled examples, not observed output from a coding model. Cuts, camera moves,
+holds, captions, and playback speed are editorial choices; video duration is not
+a measure of application execution time. The [demo guide](DEMO.md) gives the
+reproducible scenario and commands.
 
-## Release assets
+## Current launch film — v0.2
+
+[Watch the 40-second film](media/silentchange-launch.mp4) ·
+[Animated preview](media/silentchange-launch.gif) ·
+[Poster](media/launch-poster.jpg) ·
+[WebVTT transcript](media/silentchange-launch.vtt)
+
+The updated film preserves the approved charcoal, warm-white, and orange design,
+animated typography, restrained product-camera motion, and original electronic
+score. All product inserts were refreshed from the v0.2 app. The new feature shots
+use a continuous native crop of the agent-setup panel and a continuous native crop
+of the actual output table with its sticky **Copy repair prompt** toolbar.
+
+The main example remains a $270 basket with one 10% coupon. The $27 discount is
+unchanged; shipping changes from an expected $0 to $15. The captured comparisons
+use contract version 3 with the default numerical policy values.
+
+| Time | Scene |
+| --- | --- |
+| 00:00–00:04 | The UI changed. |
+| 00:04–00:08 | So did free shipping: $0 becomes $15. |
+| 00:08–00:12 | SilentChange brand reveal. |
+| 00:12–00:18 | Current comparison overview: 16 checks, three regressions, 13 preserved. |
+| 00:18–00:24 | Shipping evidence: expected $0, baseline $0, candidate $15. |
+| 00:24–00:28 | Passing control: all 16 scenarios preserved. |
+| 00:28–00:31 | Set up with your agent: copy a tested setup prompt. |
+| 00:31–00:34 | Give your agent the evidence: copy a repair prompt from the real finding. |
+| 00:34–00:40 | Catch the quiet changes; project URL and declared coverage. |
+
+The film shows prompt and evidence handoff. It does not depict an agent repairing
+the application automatically, and it does not imply coverage beyond the declared
+scenarios and expected fields.
+
+### Encoding and accessibility
+
+| Repository asset | Dimensions and encoding | Exact file size |
+| --- | --- | ---: |
+| `silentchange-launch.mp4` | 1920 × 1080; H.264 High, level 4.1; 30 fps; `yuv420p`; 40.000 seconds | 5,171,229 bytes |
+| `silentchange-launch.gif` | 960 × 540; six edited frames; 128-color palette; 15-second loop | 262,815 bytes |
+| `launch-poster.jpg` | 1920 × 1080; JPEG | 149,420 bytes |
+| `silentchange-launch.vtt` | Nine WebVTT cues covering the complete film | 933 bytes |
+
+The MP4 uses `libx264`, the `medium` preset, CRF 19, and `+faststart`. Its 48 kHz
+stereo soundtrack is encoded as AAC at 192 kbit/s. The music is original procedural
+synthesis, with no stock recordings, samples, or vocals. The on-screen headlines
+carry the story when muted; the WebVTT file provides a separate timed transcript.
+
+The GIF is a lightweight preview made from six selected film frames. Its holds
+are 2, 2.5, 2.5, 3, 3, and 2 seconds. It is intentionally silent and does not include
+all of the MP4's motion. Keep the full film accessible from the preview.
+
+A separate 1080 × 1920 vertical composition and editable production source are
+maintained alongside the film deliverables. The repository carries the landscape
+edition to keep the downloadable application source compact.
+
+Verification includes full decoding of both MP4 compositions, 1,200 frames per
+film, matching 40-second audio and video tracks, expected codecs and dimensions,
+MP4 fast-start layout, visual review of the updated product shots in both formats,
+and the GIF's frame count, durations, and size. The original soundtrack bytes and
+the retained story/end-card scene code are unchanged from the approved film.
+
+## Repository assets and source download
 
 | File in `docs/media/` | Purpose |
 | --- | --- |
-| `silentchange-demo.mp4` | H.264 walkthrough with player controls |
-| `silentchange-demo.gif` | Compact animated preview for the README |
-| `demo-poster.jpg` | Still preview and fallback image |
-| `social-preview.png` | Repository sharing image, designed for 1280 × 640 pixels |
-| `*.vtt`, when present | WebVTT captions for compatible players |
+| `silentchange-launch.mp4` | Current v0.2 launch film with original audio |
+| `silentchange-launch.gif` | Compact preview for the README |
+| `launch-poster.jpg` | Current launch-film still and fallback |
+| `silentchange-demo.mp4` | Historical 32-second walkthrough |
+| `silentchange-demo.gif` | Historical walkthrough preview |
+| `demo-poster.jpg` | Historical walkthrough still |
+| `social-preview.png` | Repository sharing image at 1280 × 640 |
+| `*.vtt` | Timed text for compatible video players |
 
-Keep the recorded interface legible at the final playback size. A short GIF is a
-preview; retain the MP4 and written demo for details. The app and its comparisons
-work without playing any media.
-
-## Source-download policy
-
-`npm run package:source` includes all four final assets and any WebVTT captions.
-It includes no recording intermediates, recursive ZIPs, installed dependencies,
-build output, or private workspace metadata.
+`npm run package:source` includes all seven required media assets and the WebVTT
+files. It excludes recording intermediates, production source/audio files,
+recursive ZIPs, installed dependencies, build output, and private workspace data.
 
 The packaging limits are explicit:
 
-- The MP4 must remain **below 5 MiB**.
-- The social-preview PNG must remain **below 1 MB**.
-- The complete source ZIP must remain **below 10 MiB**.
+- The current launch MP4 must remain **below 8 MiB**.
+- The historical walkthrough MP4 must remain **below 5 MiB**.
+- The repository social-preview PNG must remain **below 1 MB**.
+- The complete application source ZIP must remain **below 10 MiB**.
 
-If a limit is exceeded, packaging fails with an actionable message and leaves the
-previous source archive intact. It does not silently omit the video. Once
-`docs/media/` exists, all four release assets are required; an incomplete set fails.
-Older source snapshots without that directory still package successfully and print
-a notice that launch media is absent.
+The current launch GIF also meets a **1 MB preview budget**. If a packaging limit
+is exceeded, the script leaves the previous source archive intact and reports the
+problem; it does not silently omit an asset. Once `docs/media/` exists, all seven
+required assets must be present.
 
-Media in `docs/media/` is repository documentation. Vite's application build does
-not automatically publish this directory as site assets. A site video page would
-need a deliberate asset route; none is assumed by this media bundle.
+Media in this directory is repository documentation. Vite does not automatically
+publish `docs/media/` as application assets. The workspace and its comparisons
+remain usable without playing any media.
 
-## Presenting the walkthrough on GitHub
+## Presenting video on GitHub
 
-Use the repository GIF or poster as a relative Markdown image. A normal relative
-MP4 link provides a file link and remains useful as a fallback. For a native inline
-video player, upload the MP4 through GitHub's Markdown attachment interface and
-place the returned attachment URL by itself in a paragraph. Check the rendered
-README after saving; a committed `.mp4` path is not a substitute for an uploaded
-attachment URL.
-
-GitHub supports video uploads in repository Markdown, including READMEs. Its
-attachment guidance recommends H.264 and documents a 10 MB video limit for free
-plans. Keep the canonical MP4 in this repository even when an attachment is used
-for display. An external attachment is not part of the source ZIP.
+Use the repository GIF or poster as a relative Markdown image linking to the
+canonical MP4. For a native inline video player, upload that MP4 through GitHub's
+Markdown attachment interface, then place the returned attachment URL alone in a
+paragraph. Verify the rendered README after saving. A committed `.mp4` link is a
+useful fallback; an attachment URL is separate from the source ZIP.
 
 For the repository social preview, upload `social-preview.png` through the
-repository's **Settings → Social preview** control. GitHub recommends 1280 × 640
-pixels, accepts PNG/JPG/GIF, and requires a file below 1 MB. The repository must be
-public for that preview to be shared. Prepare the asset before launch and verify
-the visible repository preview after configuring it.
+repository's **Settings → Social preview** control. The prepared file follows the
+1280 × 640 design and sub-1 MB project budget. Verify the visible sharing image
+after configuring it.
 
 ### Primary references
 
@@ -71,7 +125,8 @@ the visible repository preview after configuring it.
 - [GitHub: standalone attachment URLs render as video players](https://docs.github.com/en/github-cli/github-cli/attaching-files-with-github-cli)
 - [GitHub: repository social-preview dimensions and file limits](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/customizing-your-repositorys-social-media-preview)
 
-## Final encoding and verification
+## Historical walkthrough — 32 seconds
+
 
 The delivered walkthrough is **32.000 seconds**. It uses actual browser captures
 of the checkout comparison, shipping evidence, passing control, and opened HTML
