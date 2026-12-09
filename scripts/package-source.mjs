@@ -12,9 +12,12 @@ const output = join(root, 'public/downloads/silentchange-source.zip');
 // particular, no workspace metadata or generated output is copied wholesale.
 const files = [
   '.gitignore',
+  'AGENTS.md',
+  'CHANGELOG.md',
   'CONTRIBUTING.md',
   'LICENSE',
   'README.md',
+  'SECURITY.md',
   'action.yml',
   'index.html',
   'package.json',
@@ -22,6 +25,7 @@ const files = [
   'tsconfig.json',
   'vite.config.mjs',
   'public/favicon.svg',
+  'public/social-preview.png',
 ];
 const trees = {
   '.github': ['.yml', '.yaml', '.md'],
@@ -38,6 +42,9 @@ const launchMedia = [
   'docs/media/silentchange-demo.mp4',
   'docs/media/demo-poster.jpg',
   'docs/media/social-preview.png',
+  'docs/media/silentchange-launch.mp4',
+  'docs/media/silentchange-launch.gif',
+  'docs/media/launch-poster.jpg',
 ];
 const excludedNames = new Set([
   'node_modules', 'dist', 'build', 'coverage', 'reports', 'downloads',
@@ -50,6 +57,9 @@ const maxArchiveBytes = 10 * 1024 * 1024;
 let includedLaunchMedia = false;
 
 function checkMediaSize(relative, size) {
+  if (relative === 'docs/media/silentchange-launch.mp4' && size >= 8 * 1024 * 1024) {
+    throw new Error('Launch MP4 must be below 8 MiB. Re-encode docs/media/silentchange-launch.mp4 before packaging.');
+  }
   if (relative === 'docs/media/silentchange-demo.mp4' && size >= 5 * 1024 * 1024) {
     throw new Error('Walkthrough MP4 must be below 5 MiB. Re-encode docs/media/silentchange-demo.mp4; it will not be silently omitted.');
   }
@@ -86,7 +96,7 @@ async function collectLaunchMedia() {
     let info;
     try { info = await sourceStat(relative); }
     catch (error) {
-      if (error.code === 'ENOENT') throw new Error(`Launch media is incomplete: missing ${relative}. Finish the four release assets before packaging.`);
+      if (error.code === 'ENOENT') throw new Error(`Launch media is incomplete: missing ${relative}. Finish the release media assets before packaging.`);
       throw error;
     }
     if (!info.isFile()) throw new Error(`Expected a regular launch-media file: ${relative}`);

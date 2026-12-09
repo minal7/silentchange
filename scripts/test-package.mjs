@@ -29,7 +29,7 @@ try {
   assert.equal(packed.code, 0, packed.stderr);
   const [metadata] = JSON.parse(packed.stdout);
   const paths = metadata.files.map(file => file.path);
-  for (const required of ['package.json', 'cli/silentchange.mjs', 'cli/adapter-worker.mjs', 'cli/output.mjs', 'core/index.mjs', 'core/index.d.mts', 'core/json.mjs', 'examples/contract.json', 'docs/CLI.md', 'LICENSE']) {
+  for (const required of ['package.json', 'cli/silentchange.mjs', 'cli/adapter-worker.mjs', 'cli/output.mjs', 'cli/onboarding.mjs', 'cli/contract-file.mjs', 'core/index.mjs', 'core/index.d.mts', 'core/json.mjs', 'examples/contract.json', 'docs/CLI.md', 'LICENSE']) {
     assert.ok(paths.includes(required), `Published CLI package is missing ${required}`);
   }
   assert.ok(paths.every(path => !path.split('/').some(part => ['.git', '.openai', 'node_modules', 'dist', 'downloads', 'reports'].includes(part)) && !path.split('/').at(-1).startsWith('.env')));
@@ -56,9 +56,24 @@ try {
   const invalid = await npm(['exec', '--offline', '--', 'silentchange', '--format', 'json'], temporary);
   assert.equal(invalid.code, 2, invalid.stderr);
 
+  const initialized = await npm(['exec', '--offline', '--', 'silentchange', 'init'], temporary);
+  assert.equal(initialized.code, 0, initialized.stderr);
+  const doctor = await npm(['exec', '--offline', '--', 'silentchange', 'doctor'], temporary);
+  assert.equal(doctor.code, 0, doctor.stderr);
+  const starterArgs = ['exec', '--offline', '--', 'silentchange', '--baseline', '.silentchange/baseline.mjs', '--candidate', '.silentchange/candidate.mjs', '--contract', '.silentchange/contract.json'];
+  const starterRegression = await npm(starterArgs, temporary);
+  assert.equal(starterRegression.code, 1, starterRegression.stderr);
+  const starterSummary = JSON.parse(starterRegression.stdout).summary;
+  assert.deepEqual([starterSummary.total, starterSummary.passed, starterSummary.regressions, starterSummary.errors], [3, 2, 1, 0]);
+  const candidateIndex = starterArgs.indexOf('--candidate') + 1;
+  starterArgs[candidateIndex] = '.silentchange/baseline.mjs';
+  const starterPassing = await npm(starterArgs, temporary);
+  assert.equal(starterPassing.code, 0, starterPassing.stderr);
+  assert.equal(JSON.parse(starterPassing.stdout).summary.passed, 3);
+
   const consumer = await execute(process.execPath, ['--input-type=module', '-e', 'const core = await import("silentchange"); const exports = await import("silentchange/export"); const report = await core.runComparison({ fixtureId: "safe-refactor" }); if (!(await core.verifyReport(report)).valid || !(await exports.reportToHtml(report)).startsWith("<!doctype html>")) process.exit(1);'], { cwd: temporary, env: environment, timeout: 30_000 });
   assert.equal(consumer.stderr, '');
-  console.log(`Package smoke passed: ${metadata.filename}; offline install; installed executable; version; pass/regression/error exits; ESM core and export imports.`);
+  console.log(`Package smoke passed: ${metadata.filename}; offline install; installed executable; version; pass/regression/error exits; init/doctor; starter controls; ESM core and export imports.`);
 } catch (error) {
   console.error(`Package smoke failed: ${error.message}`);
   process.exitCode = 1;
