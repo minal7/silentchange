@@ -1,0 +1,33 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.000
+The UI changed. A small change can carry a real cost.
+
+00:00:04.000 --> 00:00:08.000
+So did free shipping. Before: $0. After: $15.
+Controlled example: a $270 basket with one 10% coupon.
+
+00:00:08.000 --> 00:00:12.000
+SilentChange. Business rules, checked.
+
+00:00:12.000 --> 00:00:18.000
+Catch the quiet changes.
+16 checks. 3 regressions. 13 preserved.
+
+00:00:18.000 --> 00:00:24.000
+Expected $0. Before $0. After $15.
+Same $270 basket. Same $27 coupon.
+
+00:00:24.000 --> 00:00:28.000
+Same rules. All 16 preserved in the passing control.
+
+00:00:28.000 --> 00:00:31.000
+Set up with your agent. Copy a tested setup prompt.
+
+00:00:31.000 --> 00:00:34.000
+Give your agent the evidence. Copy a repair prompt while keeping expectations intact.
+
+00:00:34.000 --> 00:00:40.000
+Catch the quiet changes. Checks declared scenarios.
+Local CLI, GitHub Action, portable reports.
+github.com/minal7/silentchange
