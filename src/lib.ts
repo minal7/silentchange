@@ -5,6 +5,7 @@ import type {
   ScenarioResult,
   ResultStatus,
 } from '../core/types';
+import { ownValue } from './finding.mjs';
 export {
   STORAGE_KEY,
   readWorkspace,
@@ -48,7 +49,7 @@ export function headline(
     ? result.evidence.candidateMismatches
     : result.evidence.baselineMismatches;
   const key = mismatches[0]?.field ?? result.displayKey;
-  return readableValue(key, result[side]?.[key]);
+  return readableValue(key, ownValue(result[side], key));
 }
 export function dateLabel(date: string) {
   return new Date(date).toLocaleString(undefined, {

@@ -44,7 +44,7 @@ const navigation = [
   { id: 'comparisons', label: 'Comparisons', icon: ArrowLeftRight },
   { id: 'contracts', label: 'Contracts', icon: ShieldCheck },
   { id: 'playground', label: 'Playground', icon: FlaskConical },
-  { id: 'guide', label: 'Guide', icon: BookOpen },
+  { id: 'guide', label: 'Get started', icon: BookOpen },
 ] as const;
 function initialPage(): Page {
   const page = location.hash.slice(1);
@@ -489,7 +489,7 @@ export default function App() {
                 : ready
                   ? 'Saved in this browser'
                   : 'Opening workspace'}
-            <span className="version-label">v0.1</span>
+            <span className="version-label">v0.2</span>
           </div>
         </div>
       </aside>

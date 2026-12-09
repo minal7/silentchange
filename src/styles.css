@@ -395,3 +395,53 @@ body { font-size: 16px; }
     .table-footer p { display: none; }
   }
 }
+
+/* Agent handoff stays in the existing workspace's visual system. */
+.agent-task-switch { display:flex; gap:6px; border-bottom:1px solid var(--line); margin:0 0 24px; padding-bottom:12px; flex-wrap:wrap; }
+.agent-task-switch button { border:1px solid transparent; border-radius:6px; padding:10px 16px; background:transparent; color:#6d6458; font:inherit; font-size:14px; }
+.agent-task-switch button[aria-pressed="true"] { border-color:#dbcab3; background:#f2eadd; color:#82552f; font-weight:600; }
+.agent-task-switch button:hover { background:#f4efe6; }
+.agent-setup-panel { padding:29px; border:1px solid #ded4c3; border-radius:10px; background:#fffdf8; }
+.agent-setup-copy h3 { margin:0 0 12px; color:#473f34; font-size:25px; font-weight:560; letter-spacing:-.7px; }
+.agent-setup-copy p { margin:0; max-width:660px; color:#6f6658; font-size:16px; line-height:1.8; }
+.agent-setup-actions { display:flex; gap:11px; margin:25px 0 17px; flex-wrap:wrap; }
+.agent-setup-actions .button { min-height:43px; font-size:14px; }
+.agent-setup-caption { color:#766a5a; font-size:14px; line-height:1.75; margin:0 0 19px; }
+.agent-prompt-toggle { border:0; background:transparent; padding:0 0 3px; border-bottom:1px solid #b4a38b; color:#755638; font:inherit; font-size:14px; }
+.agent-prompt-text,.finding-copy-panel textarea { width:100%; min-height:280px; box-sizing:border-box; resize:vertical; margin-top:17px; border:1px solid #d9d0c1; border-radius:6px; background:#faf8f3; padding:17px; color:#514b42; font:13px/1.8 ui-monospace,SFMono-Regular,Consolas,monospace; }
+.agent-outcomes { display:flex; gap:15px 22px; flex-wrap:wrap; padding:24px 0; border-bottom:1px solid var(--line); }
+.agent-outcomes > div { display:flex; align-items:center; gap:8px; color:#5e6e50; font-size:14px; }
+.agent-manual-setup { padding:24px 0; }
+.agent-manual-setup > div { display:flex; align-items:center; gap:10px; color:#8c663e; }
+.agent-manual-setup h3 { margin:0; font-size:17px; color:#554735; font-weight:570; }
+.agent-manual-setup p,.guide-article > .agent-scope { font-size:14px; color:#716756; line-height:1.8; }
+.agent-manual-setup pre { background:#f2ede3; color:#5e4e38; border:1px solid #e1d7c5; border-radius:6px; padding:17px 19px; font-size:14px; line-height:1.9; overflow-x:auto; }
+.agent-manual-setup .text-link { font-size:14px; }
+.finding-action-group { display:flex; flex-wrap:wrap; gap:9px; align-items:center; }
+.finding-action-group .button { min-height:40px; font-size:13px; }
+.finding-copy-status { font-size:13px; color:#716756; line-height:1.7; margin:10px 0 0; }
+.finding-copy-panel { border-top:1px solid var(--line); padding-top:16px; margin-top:16px; }
+.finding-copy-panel p { font-size:14px; line-height:1.7; color:#716756; }
+.finding-copy-panel textarea { min-height:220px; }
+.save-status { color:#716c63; }.sidebar-note p span { color:#71695c; }.report-footnote button { color:#776348; }
+.guide-nav > button { color:#75664f; }.guide-aside-note p { color:#786b59; }.guide-aside-note > span { color:#766146; }
+.guide-article > .guide-caption,.guide-caption { color:#76664e; }
+@media (max-width:760px) {
+  .agent-setup-panel { padding:21px 18px; }
+  .agent-setup-copy h3 { font-size:23px; }
+  .agent-setup-copy p { font-size:16px; }
+  .agent-setup-actions { flex-direction:column; align-items:stretch; }
+  .agent-outcomes { gap:15px; flex-direction:column; }
+  .agent-prompt-text { font-size:13px; }
+  .finding-action-group { align-items:stretch; }
+  .guide-nav > button { font-size:14px; }
+}
+.finding-actions { position:sticky; bottom:0; z-index:2; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; box-shadow:0 -8px 20px -15px #463b2b55; }
+.finding-actions .finding-copy-status { flex-basis:100%; margin:0; }
+.finding-copy-panel label { display:block; font-size:14px; font-weight:550; color:#62543f; }
+.finding-copy-panel button { margin-top:10px; }
+@media (max-width:760px) {
+  .evidence-table th,.evidence-table td { padding-inline:6px; }
+  .evidence-table td:first-child { min-width:64px; max-width:80px; }
+  .evidence-table td:not(:first-child) { overflow-wrap:normal; }
+}
