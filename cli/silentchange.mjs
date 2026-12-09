@@ -1,16 +1,20 @@
 #!/usr/bin/env node
-import { readFile, stat } from 'node:fs/promises';
-import { dirname, basename, resolve } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { dirname, basename } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { DEFAULT_CONTRACT, FIXTURES, runComparison, runAdapterComparison, validateContract, validateReport } from '../core/index.mjs';
+import { FIXTURES, runComparison, runAdapterComparison, validateReport } from '../core/index.mjs';
 import { reportToHtml, reportToMarkdown } from '../core/export.mjs';
 import { createLocalEvaluator, resolveAdapter } from './adapters.mjs';
 import { validateOutputTarget, writeReport } from './output.mjs';
+import { readContract } from './contract-file.mjs';
+import { initializeProject, inspectProject, validateSetupDirectoryArgument } from './onboarding.mjs';
 
 const HELP = `SilentChange — compare behavior against an independent contract
 
 Usage:
+  silentchange init [directory]    Create a starter; defaults to .silentchange.
+  silentchange doctor [directory]  Check setup files without executing adapters.
   silentchange --fixture checkout-redesign [options]
   silentchange --baseline path.mjs --candidate path.mjs --contract path.json [options]
 
@@ -36,6 +40,11 @@ enforce a timeout but are not a security sandbox. Hosted SilentChange never exec
 
 export function parseArgs(argv) {
   const options = { format: 'json', timeout: 5000 };
+  if (['init', 'doctor'].includes(argv[0])) {
+    if (argv.length === 2 && ['--help', '-h'].includes(argv[1])) return { ...options, help: true };
+    if (argv.length > 2) throw new Error(`${argv[0]} accepts one optional directory. Compare options and --force do not apply.`);
+    return { ...options, command: argv[0], directory: validateSetupDirectoryArgument(argv[1] ?? '.silentchange') };
+  }
   const seen = new Set();
   const valueOptions = new Set(['fixture', 'baseline', 'candidate', 'contract', 'format', 'out', 'title', 'timeout']);
   for (let i = 0; i < argv.length; i += 1) {
@@ -60,20 +69,6 @@ export function parseArgs(argv) {
   return options;
 }
 
-async function readContract(path) {
-  if (!path) return structuredClone(DEFAULT_CONTRACT);
-  const info = await stat(resolve(path));
-  if (!info.isFile()) throw new Error('Contract path must be a regular file.');
-  if (info.size > 2_000_000) throw new Error('Contract exceeds the 2 MB size limit.');
-  const data = await readFile(resolve(path));
-  if (data.byteLength > 2_000_000) throw new Error('Contract exceeds the 2 MB size limit.');
-  let contract;
-  try { contract = JSON.parse(data.toString('utf8')); } catch { throw new Error('Contract file is not valid JSON.'); }
-  const validation = validateContract(contract);
-  if (!validation.valid) throw new Error(`Invalid contract: ${validation.errors.join('; ')}`);
-  return contract;
-}
-
 function gitEvidence(filePath) {
   try {
     const cwd = dirname(filePath);
@@ -90,6 +85,12 @@ async function sourceHash(filePath) {
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.help) { process.stdout.write(HELP); return 0; }
+  if (options.command === 'init') { process.stdout.write(await initializeProject(options.directory)); return 0; }
+  if (options.command === 'doctor') {
+    const result = await inspectProject(options.directory);
+    process.stdout.write(result.output);
+    return result.valid ? 0 : 2;
+  }
   if (options.version) {
     const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
     process.stdout.write(`${version}\n`);
@@ -140,7 +141,7 @@ async function main() {
     process.stderr.write(`Saved ${target}\n`);
   } else process.stdout.write(output);
   const s = report.summary;
-  process.stderr.write(`${s.total} scenarios · ${s.passed} passed · ${s.regressions} regressions · ${s.baselineDrift} baseline drift · ${s.fixed} fixed · ${s.errors} errors\n`);
+  process.stderr.write(`${s.total} ${s.total === 1 ? 'scenario' : 'scenarios'} · ${s.passed} passed · ${s.regressions} ${s.regressions === 1 ? 'regression' : 'regressions'} · ${s.baselineDrift} baseline drift · ${s.fixed} fixed · ${s.errors} ${s.errors === 1 ? 'error' : 'errors'}\n`);
   if (s.errors > 0) return 2;
   return s.regressions > 0 || s.baselineDrift > 0 ? 1 : 0;
 }
