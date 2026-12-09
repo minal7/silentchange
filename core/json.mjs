@@ -1,3 +1,11 @@
+export const MAX_OUTPUT_BYTES = 100000;
+export const MAX_REPORT_BYTES = 5 * 1024 * 1024;
+
+/** JSON transport limits count UTF-8 bytes, including keys and punctuation. */
+export function jsonByteLength(value, { pretty = false } = {}) {
+  return new TextEncoder().encode(JSON.stringify(value, null, pretty ? 2 : undefined)).byteLength;
+}
+
 /** Validate JSON data without invoking getters or accepting values JSON would silently drop.
  * This is data validation, not a sandbox for proxies or code that created the object.
  * Text limits count UTF-16 code units across string values and property names.

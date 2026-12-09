@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0 — More stores, less setup
+
+- Added a store setup view with shared presets for physical goods, digital products, subscriptions, and custom JSON business rules; downloadable configuration and tailored agent prompts.
+- Added currency-aware contracts, exact amount entry, and formatted evidence, including zero-decimal JPY and three-decimal KWD. Historical contracts without a currency retain USD behavior.
+- Added custom JSON inputs, optional cart/return context, and a custom rule category. Built-in sample functions reject unsupported context rather than pretending to exercise it.
+- Added strict JSON observation comparisons without executable adapters, saved `silentchange.json` paths, and `run` for repeatable one-command comparisons. `doctor` validates snapshot coverage without executing application code.
+- Fixed generated coupon-cap scenarios that could miss cap regressions after a store changed its policy, and shipping/discount interactions that missed very small coupons.
+- Fixed inconsistent character/byte limits, impossible oversized expectations, and generated reports that exceeded their own import limit.
+- Fixed hidden comparison errors and workspace recovery discarding valid history after malformed records.
+- Deduplicated source ZIP entries and extended installed-package verification for currency-aware custom snapshot checks.
+- Refreshed setup documentation and launch media for the current interface.
+
 ## 0.2.0 — Public launch
 
 - Added copyable setup prompts for coding agents, a dedicated agent setup view, and repository instructions in `AGENTS.md`.

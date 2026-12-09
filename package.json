@@ -1,6 +1,6 @@
 {
   "name": "silentchange",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Catch business-rule regressions with explicit contracts and reproducible before-and-after evidence.",
   "type": "module",
   "license": "MIT",
@@ -27,7 +27,8 @@
     "docs/GITHUB_ACTION.md",
     "AGENTS.md",
     "docs/AGENT_SETUP.md",
-    "docs/prompts"
+    "docs/prompts",
+    "docs/STORES.md"
   ],
   "scripts": {
     "dev": "vite",

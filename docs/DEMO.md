@@ -57,7 +57,7 @@ Expected: exit **0**, sixteen preserved. Do not join these commands with `&&`: t
 ## Explain the limits plainly
 
 - The built-in sample is a deterministic fixture, not a benchmark of a coding agent.
-- The current input schema covers carts and returns. It does not discover policies in an arbitrary repository.
+- The input schema covers carts, returns, optional context, and custom JSON inputs. It does not discover policies in an arbitrary repository.
 - A pass covers the supplied scenarios and named expected fields.
 - Baseline drift means the original already disagrees with the contract; it is not automatically a new regression.
 - Imported evidence is checked for consistency. A contract hash does not authenticate who ran it.

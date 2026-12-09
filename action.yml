@@ -1,15 +1,15 @@
 name: SilentChange
-description: Compare explicit local adapters against an independent storefront contract and preserve the evidence.
+description: Compare local adapters or JSON observations against an independent business contract and preserve the evidence.
 author: SilentChange contributors
 branding:
   icon: eye
   color: orange
 inputs:
   baseline:
-    description: Baseline adapter module, relative to the checked-out repository.
+    description: Baseline adapter module or JSON observations file, relative to the checked-out repository.
     required: true
   candidate:
-    description: Candidate adapter module, relative to the checked-out repository.
+    description: Candidate adapter module or JSON observations file, relative to the checked-out repository.
     required: true
   contract:
     description: Independent JSON contract, relative to the checked-out repository.

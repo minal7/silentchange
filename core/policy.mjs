@@ -1,4 +1,4 @@
-import { isJsonValue } from './json.mjs';
+import { isJsonValue, jsonByteLength, MAX_OUTPUT_BYTES } from './json.mjs';
 
 /** Pure store behavior. Money is always integer cents; rates are basis points. */
 export const POLICY_FIELDS = Object.freeze([
@@ -56,19 +56,24 @@ export function assertPolicy(policy) {
 }
 
 export function validateInput(input) {
-  if (!isJsonValue(input, { maxDepth: 1 }) || !isRecord(input)) throw new Error('Store input must be a plain JSON data object.');
+  if (!isJsonValue(input, { maxDepth: 12 }) || !isRecord(input)) throw new Error('Store input must be a bounded plain JSON data object.');
+  if (jsonByteLength(input) > MAX_OUTPUT_BYTES) throw new Error('Store input exceeds 100 KB of JSON.');
   if (!Object.hasOwn(input, 'kind')) throw new Error('Store input kind is required.');
+  if (Object.hasOwn(input, 'context') && !isRecord(input.context)) throw new Error('Store input context must be a plain JSON object.');
   if (input.kind === 'cart') {
     if (!Object.hasOwn(input, 'subtotalCents')) throw new Error('Cart subtotalCents is required.');
     integer(input.subtotalCents, 'subtotalCents');
     integer(Object.hasOwn(input, 'couponCount') ? input.couponCount : 0, 'couponCount', 20);
-    for (const key of Object.keys(input)) if (!['kind', 'subtotalCents', 'couponCount'].includes(key)) throw new Error(`Unknown cart input field: ${key}.`);
+    for (const key of Object.keys(input)) if (!['kind', 'subtotalCents', 'couponCount', 'context'].includes(key)) throw new Error(`Unknown cart input field: ${key}.`);
   } else if (input.kind === 'return') {
     if (!Object.hasOwn(input, 'orderTotalCents') || !Object.hasOwn(input, 'daysSinceDelivery')) throw new Error('Return orderTotalCents and daysSinceDelivery are required.');
     integer(input.orderTotalCents, 'orderTotalCents');
     integer(input.daysSinceDelivery, 'daysSinceDelivery', 100000);
-    for (const key of Object.keys(input)) if (!['kind', 'orderTotalCents', 'daysSinceDelivery'].includes(key)) throw new Error(`Unknown return input field: ${key}.`);
-  } else throw new Error('Store input kind must be cart or return.');
+    for (const key of Object.keys(input)) if (!['kind', 'orderTotalCents', 'daysSinceDelivery', 'context'].includes(key)) throw new Error(`Unknown return input field: ${key}.`);
+  } else if (input.kind === 'custom') {
+    if (!Object.hasOwn(input, 'data') || !isRecord(input.data)) throw new Error('Custom input data must be a plain JSON object.');
+    for (const key of Object.keys(input)) if (!['kind', 'data'].includes(key)) throw new Error(`Unknown custom input field: ${key}.`);
+  } else throw new Error('Store input kind must be cart, return, or custom.');
 }
 
 function rateOf(cents, basisPoints) {
@@ -79,6 +84,7 @@ function rateOf(cents, basisPoints) {
 export function evaluateStore(policy, input) {
   assertPolicy(policy);
   validateInput(input);
+  if (input.kind === 'custom' || Object.hasOwn(input, 'context')) throw new Error('The sample store evaluator does not implement custom inputs or context. Supply a store adapter or recorded JSON outputs.');
   if (input.kind === 'cart') {
     const couponCount = Object.hasOwn(input, 'couponCount') ? input.couponCount : 0;
     const couponsApplied = policy.allowCouponStacking ? couponCount : Math.min(couponCount, 1);

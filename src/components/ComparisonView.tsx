@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { Fragment, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -37,7 +37,6 @@ import { reportToHtml, reportToMarkdown } from '../../core/export.mjs';
 import {
   dateLabel,
   downloadFile,
-  headline,
   humanKey,
   readableValue,
   simpleInput,
@@ -53,6 +52,24 @@ const priority: Record<ResultStatus, number> = {
   fixed: 3,
   pass: 4,
 };
+
+function EvidenceValue({ field, value, currency }: { field: string; value: unknown; currency?: string }) {
+  const text = readableValue(field, value, currency);
+  if (typeof value === 'number' && Number.isSafeInteger(value) && /(?:cents|minorunits)$/i.test(field)) {
+    // A currency code may wrap before its amount; digits must remain together.
+    // Very large amounts scroll inside their own value rather than losing precision.
+    return <span className="money-value">{text.split(/\s+/u).map((part, index) => <Fragment key={index}>{index > 0 && ' '}<span className="money-value-part">{part}</span></Fragment>)}</span>;
+  }
+  return <>{text}</>;
+}
+
+function ResultValue({ result, side, currency }: { result: ScenarioResult; side: 'expected' | 'baseline' | 'candidate'; currency?: string }) {
+  const mismatches = result.evidence.candidateMismatches.length
+    ? result.evidence.candidateMismatches
+    : result.evidence.baselineMismatches;
+  const field = mismatches[0]?.field ?? result.displayKey;
+  return <EvidenceValue field={field} value={ownValue(result[side], field)} currency={currency} />;
+}
 
 export function ComparisonView({
   report,
@@ -101,9 +118,11 @@ export function ComparisonView({
   const summary = report.summary;
   const imported =
     Boolean(report.provenance.importedAt) ||
-    report.provenance.kind === 'local-adapter';
+    report.provenance.kind !== 'controlled-fixture';
   const experiment = !imported && report.fixtureId === null;
-  const provenanceLabel = imported
+  const provenanceLabel = report.provenance.kind === 'json-snapshot'
+    ? 'Imported JSON snapshots'
+    : imported
     ? 'Imported evidence'
     : experiment
       ? 'Policy experiment'
@@ -195,7 +214,9 @@ export function ComparisonView({
               <span className="provenance-badge">{provenanceLabel}</span>
             </div>
             <p>
-              {imported
+              {report.provenance.kind === 'json-snapshot'
+                ? 'Supplied JSON observations. Store code was not executed; the capture process is not authenticated.'
+                : imported
                 ? 'User-supplied evidence, imported for review. Execution is not authenticated.'
                 : report.fixtureId === 'safe-refactor'
                   ? 'A layout refresh with no policy changes, checked against your contract.'
@@ -378,15 +399,15 @@ export function ComparisonView({
                       </span>
                     </button>
                   </td>
-                  <td data-label="Expected">{headline(result, 'expected')}</td>
-                  <td data-label="Before">{headline(result, 'baseline')}</td>
+                  <td data-label="Expected"><ResultValue result={result} side="expected" currency={report.contract.currency} /></td>
+                  <td data-label="Before"><ResultValue result={result} side="baseline" currency={report.contract.currency} /></td>
                   <td
                     data-label="After"
                     className={
                       result.status === 'regression' ? 'changed-value' : ''
                     }
                   >
-                    {headline(result, 'candidate')}
+                    <ResultValue result={result} side="candidate" currency={report.contract.currency} />
                   </td>
                   <td className="status-cell">
                     <Status status={result.status} />
@@ -655,8 +676,10 @@ function EvidenceModal({
           <Status status={result.status} />
           <span className="severity">{result.severity} impact</span>
           <span className="provenance-badge">
-            {report.provenance.importedAt ||
-            report.provenance.kind === 'local-adapter'
+            {report.provenance.kind === 'json-snapshot'
+              ? 'JSON snapshot evidence'
+              : report.provenance.importedAt ||
+            report.provenance.kind !== 'controlled-fixture'
               ? 'Imported evidence'
               : report.fixtureId
                 ? 'Seeded fixture'
@@ -676,9 +699,11 @@ function EvidenceModal({
           <span className="section-label">Test input</span>
           <div className="input-facts">
             {Object.entries(result.input).map(([key, value]) => (
-              <div key={key}>
+              <div key={key} className={value !== null && typeof value === 'object' ? 'input-fact-json' : undefined}>
                 <span>{humanKey(key)}</span>
-                <strong>{readableValue(key, value)}</strong>
+                {value !== null && typeof value === 'object'
+                  ? <pre className="input-json" tabIndex={0} aria-label={`${humanKey(key)} JSON`}><code>{JSON.stringify(value, null, 2)}</code></pre>
+                  : <strong><EvidenceValue field={key} value={value} currency={report.contract.currency} /></strong>}
               </div>
             ))}
           </div>
@@ -715,13 +740,13 @@ function EvidenceModal({
                     <td>{humanKey(key)}</td>
                     <td>
                       {Object.hasOwn(result.expected, key) ? (
-                        readableValue(key, ownValue(result.expected, key))
+                        <EvidenceValue field={key} value={ownValue(result.expected, key)} currency={report.contract.currency} />
                       ) : (
                         <span className="unasserted">Not asserted</span>
                       )}
                     </td>
-                    <td>{readableValue(key, ownValue(result.baseline, key))}</td>
-                    <td>{readableValue(key, ownValue(result.candidate, key))}</td>
+                    <td><EvidenceValue field={key} value={ownValue(result.baseline, key)} currency={report.contract.currency} /></td>
+                    <td><EvidenceValue field={key} value={ownValue(result.candidate, key)} currency={report.contract.currency} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -838,14 +863,24 @@ export function NewComparisonModal({
 }: {
   contract: Contract;
   onClose: () => void;
-  onRun: (fixtureId: string) => void;
+  onRun: (fixtureId: string) => Promise<void>;
   onImport: () => void;
   running: boolean;
 }) {
   const [fixtureId, setFixtureId] = useState('checkout-redesign');
+  const [runError, setRunError] = useState<string | null>(null);
   const selected = (FIXTURES as readonly Fixture[]).find(
     (f) => f.id === fixtureId
   )!;
+  async function run() {
+    if (running) return;
+    setRunError(null);
+    try {
+      await onRun(fixtureId);
+    } catch (error) {
+      setRunError(error instanceof Error ? error.message : 'The comparison could not finish. Try again.');
+    }
+  }
   return (
     <Modal
       title="Start with a change."
@@ -870,7 +905,7 @@ export function NewComparisonModal({
                 type="radio"
                 name="fixture"
                 checked={fixtureId === fixture.id}
-                onChange={() => setFixtureId(fixture.id)}
+                onChange={() => { setFixtureId(fixture.id); setRunError(null); }}
                 disabled={running}
               />
               <span className={`fixture-symbol ${fixture.accent}`}>
@@ -908,6 +943,7 @@ export function NewComparisonModal({
           Examples contain deliberate policy changes. No AI provider is called.
           Checks execute locally against the original and updated behavior.
         </p>
+        {runError && <p className="workspace-form-error" role="alert">{runError}</p>}
       </div>
       <div className="modal-actions">
         <button className="button ghost" disabled={running} onClick={onImport}>
@@ -917,7 +953,7 @@ export function NewComparisonModal({
         <button
           className="button primary"
           disabled={running}
-          onClick={() => onRun(fixtureId)}
+          onClick={() => void run()}
         >
           {running ? (
             <>

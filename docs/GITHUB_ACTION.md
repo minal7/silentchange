@@ -60,11 +60,11 @@ examples, not measurements of a coding model.
 Use the public source release for a first setup:
 
 ```yaml
-uses: minal7/silentchange@v0.2.0
+uses: minal7/silentchange@v0.3.0
 ```
 
 For maintained CI, resolve that release to its full commit SHA, review the source,
-and pin `uses` to that SHA. The [release page](https://github.com/minal7/silentchange/releases/tag/v0.2.0)
+and pin `uses` to that SHA. The [release page](https://github.com/minal7/silentchange/releases/tag/v0.3.0)
 identifies the published revision.
 
 A complete local setup is also available: extract the source download into
@@ -75,7 +75,7 @@ A complete local setup is also available: extract the source download into
 uses: ./.github/actions/silentchange
 ```
 
-Provide your own baseline and candidate adapter paths and contract. All three
+Provide your own baseline and candidate adapter or JSON snapshot paths and contract. All three
 paths are relative to the **consuming repository's checkout**, not the action
 directory. Install your application's dependencies in an earlier workflow step
 when its adapters need them. SilentChange itself needs no dependency installation
@@ -138,8 +138,8 @@ fails; it does not suppress that failure.
 
 ## Contract and execution boundaries
 
-The current contract schema supports cart and return inputs, with rules grouped
-under shipping, returns, and discounts. Only fields named in each scenario's
+The contract schema supports cart/return inputs with optional JSON context and
+custom JSON inputs, with shipping, returns, discounts, and custom rule categories. Only fields named in each scenario's
 `expected` object are assertions. A passing run is evidence for those scenarios
 and fields. See [the CLI guide](CLI.md) for schema and adapter details.
 
@@ -160,7 +160,7 @@ These measures avoid accidental command/output corruption; they do not change
 the trusted-code execution boundary.
 
 Reports include actual observations, a frozen contract and its digest, adapter
-entry-file hashes, and available Git revision information. Dependency trees and
+entry-file or JSON snapshot hashes, and available Git revision information. Dependency trees and
 external service state are not snapshotted. Hashes identify content and do not
 authenticate a report's author.
 

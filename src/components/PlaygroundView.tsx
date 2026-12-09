@@ -26,6 +26,7 @@ import {
 import './workspace-views.css';
 
 type StoreOutput = Record<string, string | number | boolean>;
+type PlaygroundInput = Extract<StoreInput, { kind: 'cart' | 'return' }>;
 
 function OutputPanel({
   variant,
@@ -37,7 +38,7 @@ function OutputPanel({
   variant: 'baseline' | 'candidate';
   output: StoreOutput | null;
   reference: StoreOutput | null;
-  input: StoreInput | null;
+  input: PlaygroundInput | null;
   emptyReason: string | null;
 }) {
   const candidate = variant === 'candidate';
@@ -200,7 +201,7 @@ export default function PlaygroundView({
     JSON.stringify(draft) !==
     JSON.stringify(policyToDraft(selectedFixture.candidatePolicy));
   const [input, inputErrors] = useMemo((): [
-    StoreInput | null,
+    PlaygroundInput | null,
     Record<string, string>,
   ] => {
     const errors: Record<string, string> = {};

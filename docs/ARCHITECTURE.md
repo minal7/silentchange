@@ -1,6 +1,6 @@
 # SilentChange architecture
 
-**Status:** Implemented public-beta architecture for application v0.2.0, engine v1.0.0, report schema 1. This document describes the delivered source rather than an implementation proposal.
+**Status:** Implemented public-beta architecture for application v0.3.0, engine v1.1.0, report schema 1. This document describes the delivered source rather than an implementation proposal.
 
 ## System shape
 
@@ -9,7 +9,10 @@ SilentChange separates intended business behavior, evaluated implementations, an
 | Layer | Implementation | Responsibility |
 | --- | --- | --- |
 | Contract | `core/contract.mjs` | Default independent expectations, editable policy template, contract validation |
-| Store behavior | `core/policy.mjs` | Pure cart/return calculations, integer-cent arithmetic, strict inputs and policy bounds |
+| Store behavior | `core/policy.mjs` | Pure cart/return calculations, integer-minor-unit arithmetic, strict inputs and policy bounds |
+| Store setup | `core/store-presets.mjs`, `src/store-setup.mjs` | Shared presets and validation; downloadable settings and tailored agent prompts |
+| Currency | `core/money.mjs`, `src/amount-input.mjs` | Exact integer minor units and currency-aware formatting/entry |
+| Observations | `cli/snapshots.mjs`, `cli/project-config.mjs` | Validated JSON observation lookup, stable file hashes, saved run paths |
 | Fixtures | `core/fixtures.mjs` | Four hand-authored baseline/candidate configurations |
 | Engine | `core/engine.mjs` | Execute both sides, classify, snapshot, hash, validate, summarize |
 | Types | `core/types.ts`, `core/index.d.mts` | Shared report/contract/input interfaces and ESM declarations |
@@ -17,14 +20,14 @@ SilentChange separates intended business behavior, evaluated implementations, an
 | Views | `src/components/` | Comparisons, Contracts, Playground, Guide, dialogs, evidence formatting |
 | CLI | `cli/silentchange.mjs`, `cli/adapters.mjs`, `cli/adapter-worker.mjs` | Argument handling, trusted child-process adapters, provenance, output, exit codes |
 | Exporters | `core/export.mjs` | Escaped Markdown and self-contained HTML from complete report snapshots |
-| GitHub Action | `action.yml`, `scripts/github-action.mjs` | Trusted adapter execution, report outputs, job summary, findings/error gates |
+| GitHub Action | `action.yml`, `scripts/github-action.mjs` | Trusted adapters or JSON observations, report outputs, job summary, findings/error gates |
 | Distribution | `scripts/package-source.mjs`, `scripts/test-package.mjs`, `public/downloads/` | Allowlisted source ZIP and a separate offline CLI-tarball installation check |
 
 `examples/` provides a contract and runnable baseline/candidate adapters. `tests/` covers engine and CLI behavior. `docs/` contains the product specification, this architecture, CLI reference, and launch plan. The repository also includes a CI workflow, README, license, and contribution guidance.
 
 ## Shared engine and equality
 
-A contract contains rules and scenarios. Each scenario names a rule, a supported cart/return input, a nonempty expected object, and a display field. The default has eight rules and sixteen scenarios.
+A contract contains rules and scenarios. Each scenario names a rule, a supported cart/return or custom JSON input, a nonempty expected object, and a display field. The default has eight rules and sixteen scenarios.
 
 `runComparison` builds baseline and candidate evaluators from a fixture or custom candidate policy. `runAdapterComparison` performs the shared work:
 
@@ -51,13 +54,13 @@ An exception, invalid output, or execution failure overrides that table with `er
 
 ## Numeric model and contract lifecycle
 
-Money uses nonnegative integer cents. Rates use integer basis points. The pure policy evaluator performs half-up rounding with integer arithmetic; validation bounds keep multiplication within safe integer limits. Shipping qualification can use the original or discounted subtotal and an inclusive or exclusive threshold. Returns have a separate inclusive/exclusive day boundary. Discounts are limited to both the configured cap and the subtotal; empty carts have zero shipping.
+Money uses nonnegative integer minor units in the optional contract currency, defaulting to USD. `core/money.mjs` validates the currency and formats its correct precision, including JPY (0 decimals) and KWD (3 decimals). Existing fields ending in `Cents` keep their names for compatibility. Rates use integer basis points. The pure policy evaluator performs half-up rounding with integer arithmetic; validation bounds keep multiplication within safe integer limits. Shipping qualification can use the original or discounted subtotal and an inclusive or exclusive threshold. Returns have a separate inclusive/exclusive day boundary. Discounts are limited to both the configured cap and the subtotal; empty carts have zero shipping.
 
-`DEFAULT_CONTRACT` contains literal independently declared expectations. The Contracts view converts decimal strings exactly into cents/basis points, validates bounds, and previews `createContract` output. That generator derives a new explicit specification from the approved policy through a separate code path rather than executing `evaluateStore` or the candidate.
+`DEFAULT_CONTRACT` contains literal independently declared expectations. The Contracts view converts decimal strings exactly into currency minor units/basis points, validates bounds, and previews `createContract` output. That generator derives a new explicit specification from the approved policy through a separate code path rather than executing `evaluateStore` or the candidate.
 
 A substantive save increments the version. Semantically equivalent formatting does not create a version. The active contract is saved separately from reports, and the next comparison receives its snapshot. Earlier evidence is never recomputed when the user changes intended behavior. Tests exercise regenerated expectations and labels, including difficult boundary policies.
 
-The UI edits this storefront template. It does not provide a general arbitrary-scenario authoring interface. CLI contracts can supply different scenarios within the current cart/return schema and supported rule categories.
+The UI edits this storefront template. It does not provide a general arbitrary-scenario authoring interface. CLI contracts can supply arbitrary custom JSON scenarios or cart/return scenarios with context, under the supported rule categories. Built-in sample functions reject custom/context inputs; adapters or captured observations must implement those cases.
 
 ## Web interaction and state boundaries
 
@@ -120,7 +123,7 @@ CLI exit codes are 0 for pass/fixed-only reports, 1 for regression or baseline d
 
 ## Reusable GitHub Action
 
-The root `action.yml` is a composite Action using `scripts/github-action.mjs`. The consumer checks out its repository first. The Action installs Node 24, then runs trusted baseline/candidate adapters and an explicit contract without an npm installation for SilentChange.
+The root `action.yml` is a composite Action using `scripts/github-action.mjs`. The consumer checks out its repository first. The Action installs Node 24, then compares trusted baseline/candidate adapters or JSON snapshots against an explicit contract without an npm installation for SilentChange.
 
 Input paths are repository-relative and must stay inside the checkout; symlinks are rejected. The report directory defaults to `silentchange-report`, and existing output files are protected. Inputs also configure a 50–60,000 ms scenario timeout and `fail-on-findings`, which defaults to true.
 
@@ -160,3 +163,24 @@ The included GitHub Actions workflow is configured for Node 22, 24, and 26, inst
 | Static source distribution | Runnable handoff without package publication | Source ZIP must be regenerated after source edits |
 
 Future authenticated repository integrations, real-agent execution, additional domains, and shared team history are described separately in [PRODUCT_SPEC.md](PRODUCT_SPEC.md). They are not part of the delivered runtime.
+
+
+## Store setup and observed-data comparisons
+
+The store setup view and CLI share `normalizeStoreSetup` and `createStoreContract`.
+Presets define explicit controlled examples for physical goods, digital products,
+subscriptions, and inventory. The browser downloads `silentchange-store.json`
+for `init --config`; the generated setup retains those choices in `store.json`.
+`silentchange.json` records the paths used by subsequent `run` commands. Changing
+setup metadata does not rewrite an existing approved contract.
+
+For snapshot comparisons, each JSON file contains one observation per canonical
+input. Duplicate inputs are rejected, missing observations become execution
+errors, and actual outputs are never filled from expected values. Snapshot
+files are hashed before and after comparison. Evidence labels distinguish
+supplied snapshots from executed adapters; neither hashes nor labels authenticate
+the original recording process. The same file paths work in the GitHub Action.
+
+Custom and contextual inputs pass unchanged to a user's adapter or observation
+lookup. The controlled storefront evaluator rejects them because it does not
+implement arbitrary inventory, subscription, tax, or customer-group logic.

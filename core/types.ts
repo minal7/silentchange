@@ -1,5 +1,5 @@
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
-export type Category = 'shipping' | 'returns' | 'discounts';
+export type Category = 'shipping' | 'returns' | 'discounts' | 'custom';
 export type Severity = 'high' | 'medium' | 'low';
 export type ResultStatus = 'pass' | 'regression' | 'baseline-drift' | 'fixed' | 'error';
 
@@ -17,8 +17,9 @@ export interface Policy {
 }
 
 export type StoreInput =
-  | { kind: 'cart'; subtotalCents: number; couponCount?: number }
-  | { kind: 'return'; orderTotalCents: number; daysSinceDelivery: number };
+  | { kind: 'cart'; subtotalCents: number; couponCount?: number; context?: Record<string, JsonValue> }
+  | { kind: 'return'; orderTotalCents: number; daysSinceDelivery: number; context?: Record<string, JsonValue> }
+  | { kind: 'custom'; data: Record<string, JsonValue> };
 
 export interface Rule {
   id: string;
@@ -43,6 +44,8 @@ export interface Contract {
   name: string;
   version: number;
   description: string;
+  /** ISO 4217 currency; omitted historical contracts use USD. Monetary fields contain integer minor units. */
+  currency?: string;
   policy: Policy;
   rules: Rule[];
   scenarios: Scenario[];
@@ -119,7 +122,7 @@ export interface ComparisonReport {
   title: string;
   fixtureId: string | null;
   provenance: {
-    kind: 'controlled-fixture' | 'local-adapter';
+    kind: 'controlled-fixture' | 'local-adapter' | 'json-snapshot';
     description: string;
     request?: string;
     [key: string]: JsonValue | undefined;

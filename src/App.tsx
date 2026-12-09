@@ -264,6 +264,7 @@ export default function App() {
           ? error.message
           : 'The comparison could not complete. Please try again.'
       );
+      throw error;
     } finally {
       setRunning(false);
     }
@@ -489,7 +490,7 @@ export default function App() {
                 : ready
                   ? 'Saved in this browser'
                   : 'Opening workspace'}
-            <span className="version-label">v0.2</span>
+            <span className="version-label">v0.3</span>
           </div>
         </div>
       </aside>
@@ -654,9 +655,7 @@ export default function App() {
           onClose={() => {
             if (!running) setNewOpen(false);
           }}
-          onRun={(id) => {
-            void compare(id);
-          }}
+          onRun={(id) => compare(id)}
           onImport={beginImport}
         />
       )}

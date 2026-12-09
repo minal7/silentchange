@@ -4,6 +4,7 @@ import {
   DEFAULT_CONTRACT, DEFAULT_POLICY, FIXTURES, evaluateStore, createContract, validateContract,
   validatePolicy, runComparison, runAdapterComparison, validateReport, verifyReport,
   contractDigest, canonicalJson,
+  validateInput, validateCurrency, currencyMinorUnits, formatMoney,
 } from '../core/index.mjs';
 import { reportToHtml, reportToMarkdown } from '../core/export.mjs';
 
@@ -194,8 +195,8 @@ test('human-edited contract labels describe the actual examples after policy cha
   assert.match(scenario('ship-coupon').description, /\$15\.00 shipping, evaluated after discounts/);
   assert.equal(scenario('return-last').name, 'Return at the window boundary');
   assert.match(scenario('return-last').description, /day 30 is ineligible/);
-  assert.equal(scenario('coupon-at-cap').name, 'Coupon discount on a $500.00 order');
-  assert.ok(scenario('coupon-at-cap').expected.discountCents < contract.policy.maxCouponDiscountCents);
+  assert.equal(scenario('coupon-at-cap').name, 'Coupon discount on a $1,000.00 order');
+  assert.equal(scenario('coupon-at-cap').expected.discountCents, contract.policy.maxCouponDiscountCents);
   const zero = createContract({ ...DEFAULT_POLICY, freeShippingThresholdCents: 0, returnWindowDays: 0, returnWindowInclusive: false });
   assert.equal(zero.scenarios.find(item => item.id === 'ship-below').name, 'An empty cart at a zero threshold');
   assert.match(zero.scenarios.find(item => item.id === 'restock-standard').description, /is ineligible, with no restocking fee or refund/);
@@ -404,4 +405,129 @@ test('every included fixture produces a verifiable, serializable report', async 
     assert.equal((await verifyReport(JSON.parse(JSON.stringify(report)))).valid, true);
   }
   await assert.rejects(runComparison({ fixtureId: 'not-real' }), /Unknown fixture/);
+});
+
+test('custom store scenarios and cart context preserve nested inputs and independent assertions', async () => {
+  const contract = {
+    id: 'inventory-contract', name: 'Inventory checks', version: 1,
+    description: 'Independent inventory expectations for a synthetic store.', currency: 'JPY',
+    policy: { ...DEFAULT_POLICY },
+    rules: [{ id: 'available-stock', title: 'Do not oversell', description: 'The last available item may be reserved.', category: 'custom', severity: 'high' }],
+    scenarios: [{ id: 'last-unit', ruleId: 'available-stock', name: 'Reserve the last unit', description: 'One unit is available and one is requested.',
+      input: { kind: 'custom', data: { sku: 'DEMO-1', inventory: { available: 1 }, requested: 1 } },
+      expected: { accepted: true, remaining: 0 }, displayKey: 'accepted' }],
+  };
+  assert.equal(validateContract(contract).valid, true);
+  const report = await runAdapterComparison({ contract,
+    baseline: { label: 'Before', evaluate(input) { input.data.inventory.available = 99; return { accepted: true, remaining: 0 }; } },
+    candidate: { label: 'After', evaluate: input => ({ accepted: input.data.inventory.available > input.data.requested, remaining: 1 }) },
+    provenance: { kind: 'json-snapshot', description: 'Synthetic saved observations for validation.' },
+  });
+  assert.equal(report.summary.regressions, 1);
+  assert.equal(report.results[0].input.data.inventory.available, 1);
+  assert.equal(report.results[0].candidate.accepted, false, 'baseline cannot mutate candidate input');
+  assert.equal((await verifyReport(JSON.parse(JSON.stringify(report)))).valid, true);
+  assert.match(await reportToMarkdown(report), /Recorded JSON comparison/);
+  assert.match(await reportToMarkdown(report), /JPY · integer minor units/);
+  assert.match(await reportToHtml(report), /JPY · integer minor units/);
+
+  const cart = { kind: 'cart', subtotalCents: 10000, context: { country: 'GB', customer: { tier: 'trade' }, lines: [{ sku: 'SYNTHETIC', quantity: 1 }] } };
+  assert.doesNotThrow(() => validateInput(cart));
+  assert.throws(() => evaluateStore(DEFAULT_POLICY, cart), /does not implement custom inputs or context/);
+  assert.throws(() => evaluateStore(DEFAULT_POLICY, contract.scenarios[0].input), /does not implement custom inputs or context/);
+});
+
+test('custom input and context validation reject malformed, oversized, and executable data', () => {
+  for (const input of [
+    { kind: 'custom' }, { kind: 'custom', data: [] }, { kind: 'custom', data: null },
+    { kind: 'custom', data: {}, ignored: true },
+    { kind: 'cart', subtotalCents: 100, context: [] },
+    { kind: 'return', orderTotalCents: 100, daysSinceDelivery: 1, context: null },
+    { kind: 'custom', data: { text: 'é'.repeat(60000) } },
+  ]) assert.throws(() => validateInput(input));
+  let reads = 0;
+  const data = Object.defineProperty({}, 'sku', { enumerable: true, get() { reads += 1; return 'DEMO'; } });
+  assert.throws(() => validateInput({ kind: 'custom', data }));
+  assert.equal(reads, 0);
+});
+
+test('currency metadata preserves integer precision for two-, zero-, and three-decimal stores', async () => {
+  assert.equal(currencyMinorUnits(), 2);
+  assert.equal(currencyMinorUnits('EUR'), 2);
+  assert.equal(currencyMinorUnits('JPY'), 0);
+  assert.equal(currencyMinorUnits('KWD'), 3);
+  assert.equal(formatMoney(25000), '$250.00');
+  assert.equal(formatMoney(25000, 'EUR'), '€250.00');
+  assert.equal(formatMoney(25000, 'JPY'), '¥25,000');
+  assert.match(formatMoney(25000, 'KWD'), /25\.000/);
+  assert.equal(formatMoney(-1), '-$0.01');
+  assert.equal(formatMoney(Number.MAX_SAFE_INTEGER), '$90,071,992,547,409.91');
+  assert.throws(() => formatMoney(0.5), /safe integer/);
+  assert.throws(() => formatMoney(Number.MAX_SAFE_INTEGER + 1), /safe integer/);
+  for (const code of ['usd', 'ZZZ', '', null, 123, 'USD<script>']) assert.equal(validateCurrency(code).valid, false);
+  for (const currency of ['USD', 'EUR', 'JPY', 'KWD']) {
+    const contract = createContract(DEFAULT_POLICY, { currency });
+    assert.equal(contract.currency, currency);
+    assert.equal(validateContract(contract).valid, true);
+    const report = await runAdapterComparison({ contract, baseline: adapter(), candidate: adapter() });
+    assert.equal(report.summary.passed, 16);
+    assert.equal((await verifyReport(report)).valid, true);
+    if (currency !== 'USD') assert.ok(contract.rules.every(rule => !rule.description.includes('$')));
+  }
+  assert.equal(createContract(DEFAULT_POLICY).currency, undefined, 'historical USD contracts remain compatible');
+  assert.throws(() => createContract(DEFAULT_POLICY, { currency: 'ZZZ' }), /Currency/);
+});
+
+test('assertion and adapter output limits count UTF-8 bytes consistently', async () => {
+  const contract = clone(DEFAULT_CONTRACT);
+  contract.scenarios[0].expected = { text: 'é'.repeat(60000) };
+  contract.scenarios[0].displayKey = 'text';
+  assert.equal(validateContract(contract).valid, false);
+  assert.match(validateContract(contract).errors.join(' '), /100 KB adapter-output limit/);
+  const report = await runAdapterComparison({ baseline: adapter(), candidate: { label: 'Too large', evaluate: () => ({ text: 'é'.repeat(60000) }) } });
+  assert.equal(report.summary.errors, 16);
+  assert.match(report.results[0].errors.candidate, /UTF-8 JSON/);
+  assert.equal((await verifyReport(report)).valid, true);
+});
+
+test('the engine does not return reports that cannot fit the supported JSON import size', async () => {
+  await assert.rejects(runAdapterComparison({ baseline: adapter(), candidate: adapter(),
+    provenance: { kind: 'local-adapter', description: 'é'.repeat(2700000) },
+  }), /could not produce a portable report/);
+  const report = clone(await runComparison({ fixtureId: 'safe-refactor' }));
+  report.provenance.description = 'é'.repeat(2700000);
+  assert.equal(validateReport(report).valid, false);
+});
+
+test('regenerated store contracts exercise the approved coupon cap instead of fixed sample amounts', async () => {
+  for (const [currency, unit] of [['USD', 100], ['JPY', 1], ['KWD', 1000]]) {
+    const policy = { ...DEFAULT_POLICY, maxCouponDiscountCents: 100 * unit };
+    const contract = createContract(policy, { currency });
+    const atCap = contract.scenarios.find(scenario => scenario.id === 'coupon-at-cap');
+    const aboveCap = contract.scenarios.find(scenario => scenario.id === 'coupon-above-cap');
+    assert.equal(atCap.input.subtotalCents, 1000 * unit);
+    assert.equal(atCap.expected.discountCents, 100 * unit);
+    assert.ok(aboveCap.input.subtotalCents > atCap.input.subtotalCents);
+    const control = await runAdapterComparison({ contract, baseline: adapter(policy), candidate: adapter(policy) });
+    assert.equal(control.summary.passed, 16);
+    const mutation = await runAdapterComparison({ contract, baseline: adapter(policy), candidate: adapter({ ...policy, maxCouponDiscountCents: 200 * unit }) });
+    assert.ok(mutation.summary.regressions >= 1, `${currency}: a relaxed cap must be caught`);
+    assert.equal(mutation.results.find(result => result.id === 'coupon-above-cap').status, 'regression');
+  }
+});
+
+test('shipping interaction examples cross the threshold even for small or capped coupons', async () => {
+  for (const shippingThresholdInclusive of [true, false]) {
+    for (const maxCouponDiscountCents of [1, 5000]) {
+      const policy = { ...DEFAULT_POLICY, couponDiscountBps: 1, maxCouponDiscountCents, shippingThresholdInclusive };
+      const contract = createContract(policy);
+      const control = await runAdapterComparison({ contract, baseline: adapter(policy), candidate: adapter(policy) });
+      assert.equal(control.summary.passed, 16);
+      const mutation = await runAdapterComparison({ contract, baseline: adapter(policy), candidate: adapter({ ...policy, freeShippingBasis: 'discounted' }) });
+      const finding = mutation.results.find(result => result.id === 'ship-coupon');
+      assert.equal(finding.status, 'regression');
+      assert.equal(finding.baseline.shippingCents, 0);
+      assert.equal(finding.candidate.shippingCents, 1500);
+    }
+  }
 });

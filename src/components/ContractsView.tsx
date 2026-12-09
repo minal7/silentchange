@@ -9,13 +9,16 @@ import {
   Save,
   ShieldCheck,
 } from 'lucide-react';
-import type { Contract, Policy } from '../../core/types';
+import type { Category, Contract, Policy } from '../../core/types';
 import {
   createContract,
   validateContract,
   validatePolicy,
+  currencyMinorUnits,
 } from '../../core/index.mjs';
 import { downloadFile, humanKey, readableValue } from '../lib';
+import { parseDecimalUnits } from '../amount-input.mjs';
+export { parseDecimalUnits } from '../amount-input.mjs';
 import { CategoryIcon } from './UI';
 import './workspace-views.css';
 
@@ -39,41 +42,23 @@ export function policiesEqual(first: Policy, second: Policy): boolean {
   );
 }
 
-export function policyToDraft(policy: Policy): PolicyDraft {
+export function policyToDraft(policy: Policy, currency = 'USD'): PolicyDraft {
+  const digits = currencyMinorUnits(currency);
+  const scale = 10 ** digits;
   return {
     ...policy,
     freeShippingThresholdCents: (
-      policy.freeShippingThresholdCents / 100
-    ).toFixed(2),
-    shippingFeeCents: (policy.shippingFeeCents / 100).toFixed(2),
+      policy.freeShippingThresholdCents / scale
+    ).toFixed(digits),
+    shippingFeeCents: (policy.shippingFeeCents / scale).toFixed(digits),
     returnWindowDays: String(policy.returnWindowDays),
     restockingFeeBps: (policy.restockingFeeBps / 100).toFixed(2),
     couponDiscountBps: (policy.couponDiscountBps / 100).toFixed(2),
-    maxCouponDiscountCents: (policy.maxCouponDiscountCents / 100).toFixed(2),
+    maxCouponDiscountCents: (policy.maxCouponDiscountCents / scale).toFixed(digits),
   };
 }
 
-/** Parse decimal human amounts without floating-point multiplication/rounding. */
-export function parseDecimalUnits(
-  raw: string,
-  maximum: number,
-  label: string
-): number {
-  const value = raw.trim();
-  if (!value || !/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(value)) {
-    throw new Error(`Enter ${label} with no more than two decimal places.`);
-  }
-  const [whole, fraction = ''] = value.split('.');
-  const units = Number(whole || '0') * 100 + Number(fraction.padEnd(2, '0'));
-  if (!Number.isSafeInteger(units) || units < 0 || units > maximum) {
-    throw new Error(
-      `${label} must be between 0 and ${(maximum / 100).toLocaleString('en-US')}.`
-    );
-  }
-  return units;
-}
-
-export function parsePolicyDraft(draft: PolicyDraft): {
+export function parsePolicyDraft(draft: PolicyDraft, currency = 'USD'): {
   policy: Policy | null;
   errors: PolicyErrors;
 } {
@@ -115,7 +100,8 @@ export function parsePolicyDraft(draft: PolicyDraft): {
       converted[field.key] = parseDecimalUnits(
         draft[field.key],
         field.max,
-        field.label
+        field.label,
+        field.key.endsWith('Bps') ? 2 : currencyMinorUnits(currency)
       );
     } catch (error) {
       errors[field.key] =
@@ -146,39 +132,43 @@ export function PolicyFields({
   onChange,
   prefix,
   compact = false,
+  currency = 'USD',
+  sections = ['shipping', 'returns', 'discounts'],
 }: {
   draft: PolicyDraft;
   errors: PolicyErrors;
   onChange: (key: keyof PolicyDraft, value: string | boolean) => void;
   prefix: string;
   compact?: boolean;
+  currency?: string;
+  sections?: Category[];
 }) {
   const amount = (
     key: keyof PolicyDraft,
     label: string,
-    unit: '$' | '%' | 'days'
+    unit: 'money' | '%' | 'days'
   ) => {
     const id = `${prefix}-${key}`;
     return (
       <div className="workspace-field" key={key}>
         <label htmlFor={id}>{label}</label>
         <div
-          className={`workspace-input-wrap ${unit === '$' ? 'has-prefix' : 'has-suffix'}`}
+          className={`workspace-input-wrap ${unit === 'money' ? 'has-prefix currency-prefix' : 'has-suffix'}`}
         >
-          {unit === '$' && <span aria-hidden="true">$</span>}
+          {unit === 'money' && <span aria-hidden="true">{currency}</span>}
           <input
             id={id}
             type="text"
             inputMode={unit === 'days' ? 'numeric' : 'decimal'}
             value={String(draft[key])}
             onChange={(event) => onChange(key, event.target.value)}
-            aria-label={`${label} ${unit === '$' ? 'in US dollars' : unit === '%' ? 'as a percentage' : 'in days'}`}
+            aria-label={`${label} ${unit === 'money' ? `in ${currency}` : unit === '%' ? 'as a percentage' : 'in days'}`}
             aria-invalid={Boolean(errors[key])}
             aria-describedby={errors[key] ? `${id}-error` : undefined}
             autoComplete="off"
             maxLength={20}
           />
-          {unit !== '$' && <span aria-hidden="true">{unit}</span>}
+          {unit !== 'money' && <span aria-hidden="true">{unit}</span>}
         </div>
         {errors[key] && (
           <p id={`${id}-error`} className="workspace-field-error">
@@ -215,14 +205,14 @@ export function PolicyFields({
   );
   return (
     <div className={`workspace-policy-fields ${compact ? 'compact' : ''}`}>
-      <fieldset>
+      {sections.includes('shipping') && <fieldset>
         <legend>
           <CategoryIcon category="shipping" />
           <span>Shipping</span>
         </legend>
         <div className="workspace-field-grid">
-          {amount('freeShippingThresholdCents', 'Free-shipping threshold', '$')}
-          {amount('shippingFeeCents', 'Standard shipping fee', '$')}
+          {amount('freeShippingThresholdCents', 'Free-shipping threshold', 'money')}
+          {amount('shippingFeeCents', 'Standard shipping fee', 'money')}
         </div>
         <div className="workspace-field">
           <label htmlFor={`${prefix}-freeShippingBasis`}>
@@ -260,8 +250,8 @@ export function PolicyFields({
             ? 'An order exactly at the threshold qualifies.'
             : 'An order must be above the threshold to qualify.'
         )}
-      </fieldset>
-      <fieldset>
+      </fieldset>}
+      {sections.includes('returns') && <fieldset>
         <legend>
           <CategoryIcon category="returns" />
           <span>Returns</span>
@@ -277,15 +267,15 @@ export function PolicyFields({
             ? 'A return on the last day is eligible.'
             : 'A return on the final day is too late.'
         )}
-      </fieldset>
-      <fieldset>
+      </fieldset>}
+      {sections.includes('discounts') && <fieldset>
         <legend>
           <CategoryIcon category="discounts" />
           <span>Discounts</span>
         </legend>
         <div className="workspace-field-grid">
           {amount('couponDiscountBps', 'Discount per coupon', '%')}
-          {amount('maxCouponDiscountCents', 'Maximum discount', '$')}
+          {amount('maxCouponDiscountCents', 'Maximum discount', 'money')}
         </div>
         {toggle(
           'allowCouponStacking',
@@ -294,7 +284,7 @@ export function PolicyFields({
             ? 'Combine coupons up to the maximum discount.'
             : 'Only one coupon can apply to an order.'
         )}
-      </fieldset>
+      </fieldset>}
     </div>
   );
 }
@@ -309,16 +299,16 @@ export default function ContractsView({
   onNotify: (message: string) => void;
 }) {
   const [draft, setDraft] = useState<PolicyDraft>(() =>
-    policyToDraft(contract.policy)
+    policyToDraft(contract.policy, contract.currency)
   );
   const [saveError, setSaveError] = useState<string | null>(null);
   useEffect(() => {
-    setDraft(policyToDraft(contract.policy));
+    setDraft(policyToDraft(contract.policy, contract.currency));
     setSaveError(null);
   }, [contract]);
-  const parsed = useMemo(() => parsePolicyDraft(draft), [draft]);
+  const parsed = useMemo(() => parsePolicyDraft(draft, contract.currency), [draft, contract.currency]);
   const dirty =
-    JSON.stringify(draft) !== JSON.stringify(policyToDraft(contract.policy));
+    JSON.stringify(draft) !== JSON.stringify(policyToDraft(contract.policy, contract.currency));
   const changed =
     parsed.policy !== null && !policiesEqual(parsed.policy, contract.policy);
   const preview = useMemo(() => {
@@ -328,6 +318,7 @@ export default function ContractsView({
         id: contract.id,
         name: contract.name,
         version: contract.version + 1,
+        currency: contract.currency,
       }) as Contract;
     } catch {
       return null;
@@ -412,6 +403,7 @@ export default function ContractsView({
             draft={draft}
             errors={parsed.errors}
             onChange={onChange}
+            currency={contract.currency}
           />
           {saveError && (
             <p className="workspace-form-error" role="alert">
@@ -434,7 +426,7 @@ export default function ContractsView({
                 type="button"
                 disabled={!dirty}
                 onClick={() => {
-                  setDraft(policyToDraft(contract.policy));
+                  setDraft(policyToDraft(contract.policy, contract.currency));
                   setSaveError(null);
                 }}
               >
@@ -550,7 +542,7 @@ export default function ContractsView({
                             .filter(([key]) => key !== 'kind')
                             .map(
                               ([key, value]) =>
-                                `${humanKey(key)}: ${readableValue(key, value)}`
+                                `${humanKey(key)}: ${readableValue(key, value, shownContract.currency)}`
                             )
                             .join(' · ')}
                         </code>
@@ -560,7 +552,7 @@ export default function ContractsView({
                           ([key, value]) => (
                             <div key={key}>
                               <dt>{humanKey(key)}</dt>
-                              <dd>{readableValue(key, value)}</dd>
+                              <dd>{readableValue(key, value, shownContract.currency)}</dd>
                             </div>
                           )
                         )}

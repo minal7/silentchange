@@ -27,11 +27,14 @@ function jsonFence(value) {
 
 function origin(report) {
   const controlled = report.provenance.kind === 'controlled-fixture';
-  if (report.provenance.importedAt) return `Imported report claiming ${controlled ? 'a controlled example' : 'a local adapter run'}; execution is not authenticated.`;
+  const snapshots = report.provenance.kind === 'json-snapshot';
+  if (report.provenance.importedAt) return `Imported report claiming ${controlled ? 'a controlled example' : snapshots ? 'a JSON snapshot comparison' : 'a local adapter run'}; execution is not authenticated.`;
   if (controlled) return report.fixtureId === null
     ? 'Controlled policy experiment; a user-configured example.'
     : 'Controlled fixture; deliberately seeded example.';
-  return 'Local adapter evidence; execution is not independently authenticated.';
+  return snapshots
+    ? 'JSON snapshot evidence; supplied observations are compared without executing the store, and their origin is not independently authenticated.'
+    : 'Local adapter evidence; execution is not independently authenticated.';
 }
 
 async function selectedFinding(report, resultId) {
@@ -53,6 +56,7 @@ function evidence(report, result) {
     `**Origin:** ${origin(report)}`,
     `**Scenario:** ${inline(result.id)} · **Rule:** ${inline(result.ruleId)}`,
     `**Contract:** ${inline(report.contract.name)} · version ${report.contract.version}`,
+    `**Currency:** ${inline(report.contract.currency ?? 'USD')}; amount fields ending in Cents or MinorUnits contain integer currency minor units.`,
     `**Contract SHA-256:** ${report.contractHash}`,
     `**Report:** ${inline(report.id)} · ${inline(report.createdAt)}`, '',
     `**Business promise:** ${inline(rule.title)}`, '', inline(rule.description), '',
@@ -84,7 +88,7 @@ export async function findingToRepairPrompt(report, resultId) {
   const instructions = {
     regression: 'Reproduce the regression, diagnose the candidate implementation, and make the smallest change that restores the independently specified behavior.',
     'baseline-drift': 'Both versions fail the declared expectation. Reproduce the baseline drift and explain the disagreement between the existing behavior and the business promise before proposing an implementation change.',
-    error: 'An adapter failed to execute or return valid output. Diagnose that execution failure first. Obtain valid outputs before deciding whether a business-rule regression exists.',
+    error: 'An adapter failed, output was invalid, or a required snapshot observation was missing. Diagnose that execution failure first. Obtain valid outputs before deciding whether a business-rule regression exists.',
     fixed: 'The candidate satisfies the expectation while the baseline fails. Verify the fix and add regression protection; do not reverse the candidate behavior merely to match the baseline.',
     pass: 'Both versions satisfy the declared expectation. Verify the intended behavior and identify any concrete coverage gap. This finding alone does not establish a defect requiring a production change.',
   };

@@ -15,6 +15,7 @@ import {
   Truck,
   Undo2,
   Percent,
+  Code2,
   ArrowUpRight,
 } from 'lucide-react';
 import type { Category, ResultStatus } from '../../core/types';
@@ -64,7 +65,7 @@ export function CategoryIcon({
   size?: number;
 }) {
   const Icon =
-    category === 'shipping' ? Truck : category === 'returns' ? Undo2 : Percent;
+    category === 'shipping' ? Truck : category === 'returns' ? Undo2 : category === 'discounts' ? Percent : Code2;
   return <Icon size={size} strokeWidth={1.65} />;
 }
 export function Modal({

@@ -23,15 +23,16 @@ const tasks = {
 
 export default function AgentSetupView({ onNotify }: { onNotify: (message: string) => void }) {
   const [task, setTask] = useState<keyof typeof tasks>('integrate');
-  const [copied, setCopied] = useState(false);
+  const [copiedPrompt, setCopiedPrompt] = useState('');
   const [showPrompt, setShowPrompt] = useState(false);
   const promptField = useRef<HTMLTextAreaElement>(null);
   const selected = tasks[task];
+  const copied = copiedPrompt === selected.prompt.trim();
 
   async function copyPrompt() {
     try {
       await navigator.clipboard.writeText(selected.prompt.trim());
-      setCopied(true);
+      setCopiedPrompt(selected.prompt.trim());
       onNotify('Setup prompt copied. Paste it into your coding agent.');
     } catch {
       setShowPrompt(true);
@@ -54,7 +55,7 @@ export default function AgentSetupView({ onNotify }: { onNotify: (message: strin
       </div>
       <div className="agent-task-switch" role="group" aria-label="Choose an agent setup task">
         {(Object.keys(tasks) as Array<keyof typeof tasks>).map((key) => (
-          <button key={key} aria-pressed={task === key} onClick={() => { setTask(key); setCopied(false); }}>
+          <button key={key} aria-pressed={task === key} onClick={() => { setTask(key); }}>
             {tasks[key].label}
           </button>
         ))}
@@ -88,10 +89,10 @@ export default function AgentSetupView({ onNotify }: { onNotify: (message: strin
         <div><Terminal size={20} /><h3>Prefer the terminal?</h3></div>
         <p>From the SilentChange source folder, create a small starter and check its setup. The CLI has no runtime package dependencies.</p>
         <pre><code>{'node cli/silentchange.mjs init\nnode cli/silentchange.mjs doctor'}</code></pre>
-        <p>The starter checks three shipping boundaries and includes one deliberate regression. Connect your own adapters before treating it as application coverage.</p>
+        <p>The physical-goods starter checks shipping, returns, and discounts, and includes one deliberate regression. Connect your own adapters or JSON observations before treating it as application coverage.</p>
         <a className="text-link" href="https://github.com/minal7/silentchange/blob/main/docs/AGENT_SETUP.md" target="_blank" rel="noreferrer">Read the complete setup guide</a>
       </section>
-      <p className="agent-scope">Start with shipping, discounts, or returns. Your agent should preserve a stable baseline and derive expected values from the business promise. A green result covers the declared scenarios and fields.</p>
+      <p className="agent-scope">Start with shipping, discounts, refunds, renewals, or another observable promise. Your agent should preserve a stable baseline and derive expected values from the business promise. A green result covers the declared scenarios and fields.</p>
     </>
   );
 }

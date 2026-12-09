@@ -1,8 +1,8 @@
 # Launch media
 
-SilentChange has a **40-second v0.2 launch film** and a retained **32-second
-walkthrough**. The launch film is the current introduction: it includes the agent
-setup and repair-prompt features. The historical walkthrough remains a detailed
+SilentChange has a **40-second v0.3 launch film** and a retained **32-second
+walkthrough**. The launch film is the current introduction: it includes store setup
+presets and agent repair prompts. The historical walkthrough remains a detailed
 view of the original checkout review and HTML export flow.
 
 Both use captures of the actual running application. Their checkout changes are
@@ -11,18 +11,21 @@ holds, captions, and playback speed are editorial choices; video duration is not
 a measure of application execution time. The [demo guide](DEMO.md) gives the
 reproducible scenario and commands.
 
-## Current launch film — v0.2
+## Current launch film — v0.3
 
 [Watch the 40-second film](media/silentchange-launch.mp4) ·
 [Animated preview](media/silentchange-launch.gif) ·
 [Poster](media/launch-poster.jpg) ·
-[WebVTT transcript](media/silentchange-launch.vtt)
+[WebVTT transcript](media/silentchange-launch.vtt) ·
+[SubRip transcript](media/silentchange-launch.srt)
 
 The updated film preserves the approved charcoal, warm-white, and orange design,
 animated typography, restrained product-camera motion, and original electronic
-score. All product inserts were refreshed from the v0.2 app. The new feature shots
-use a continuous native crop of the agent-setup panel and a continuous native crop
-of the actual output table with its sticky **Copy repair prompt** toolbar.
+score. All product inserts were refreshed from the v0.3 app. The new feature shots
+use a continuous native crop from the store preset and currency fields through the
+copied setup prompt, and a continuous native crop of the actual output table with
+its sticky **Copy repair prompt** toolbar. The setup shot shows Physical goods, USD,
+and JSON snapshots; it does not depict an automatic live-store connection.
 
 The main example remains a $270 basket with one 10% coupon. The $27 discount is
 unchanged; shipping changes from an expected $0 to $15. The captured comparisons
@@ -36,27 +39,28 @@ use contract version 3 with the default numerical policy values.
 | 00:12–00:18 | Current comparison overview: 16 checks, three regressions, 13 preserved. |
 | 00:18–00:24 | Shipping evidence: expected $0, baseline $0, candidate $15. |
 | 00:24–00:28 | Passing control: all 16 scenarios preserved. |
-| 00:28–00:31 | Set up with your agent: copy a tested setup prompt. |
+| 00:28–00:31 | Built around your store: choose a preset and copy the setup. |
 | 00:31–00:34 | Give your agent the evidence: copy a repair prompt from the real finding. |
 | 00:34–00:40 | Catch the quiet changes; project URL and declared coverage. |
 
-The film shows prompt and evidence handoff. It does not depict an agent repairing
-the application automatically, and it does not imply coverage beyond the declared
-scenarios and expected fields.
+The film shows store setup, prompt handoff, and evidence handoff. It does not depict
+an agent repairing the application automatically, and it does not imply coverage
+beyond the declared scenarios and expected fields.
 
 ### Encoding and accessibility
 
 | Repository asset | Dimensions and encoding | Exact file size |
 | --- | --- | ---: |
-| `silentchange-launch.mp4` | 1920 × 1080; H.264 High, level 4.1; 30 fps; `yuv420p`; 40.000 seconds | 5,171,229 bytes |
-| `silentchange-launch.gif` | 960 × 540; six edited frames; 128-color palette; 15-second loop | 262,815 bytes |
+| `silentchange-launch.mp4` | 1920 × 1080; H.264 High, level 4.1; 30 fps; `yuv420p`; 40.000 seconds | 5,167,821 bytes |
+| `silentchange-launch.gif` | 960 × 540; six edited frames; 128-color palette; 15-second loop | 260,500 bytes |
 | `launch-poster.jpg` | 1920 × 1080; JPEG | 149,420 bytes |
-| `silentchange-launch.vtt` | Nine WebVTT cues covering the complete film | 933 bytes |
+| `silentchange-launch.vtt` | Nine WebVTT cues covering the complete film | 940 bytes |
+| `silentchange-launch.srt` | Nine SubRip cues covering the complete film | 950 bytes |
 
 The MP4 uses `libx264`, the `medium` preset, CRF 19, and `+faststart`. Its 48 kHz
 stereo soundtrack is encoded as AAC at 192 kbit/s. The music is original procedural
 synthesis, with no stock recordings, samples, or vocals. The on-screen headlines
-carry the story when muted; the WebVTT file provides a separate timed transcript.
+carry the story when muted; the VTT and SRT files provide separate timed transcripts.
 
 The GIF is a lightweight preview made from six selected film frames. Its holds
 are 2, 2.5, 2.5, 3, 3, and 2 seconds. It is intentionally silent and does not include
@@ -76,17 +80,17 @@ the retained story/end-card scene code are unchanged from the approved film.
 
 | File in `docs/media/` | Purpose |
 | --- | --- |
-| `silentchange-launch.mp4` | Current v0.2 launch film with original audio |
+| `silentchange-launch.mp4` | Current v0.3 launch film with original audio |
 | `silentchange-launch.gif` | Compact preview for the README |
 | `launch-poster.jpg` | Current launch-film still and fallback |
 | `silentchange-demo.mp4` | Historical 32-second walkthrough |
 | `silentchange-demo.gif` | Historical walkthrough preview |
 | `demo-poster.jpg` | Historical walkthrough still |
 | `social-preview.png` | Repository sharing image at 1280 × 640 |
-| `*.vtt` | Timed text for compatible video players |
+| `*.vtt`, `*.srt` | Timed text for compatible video players and editors |
 
-`npm run package:source` includes all seven required media assets and the WebVTT
-files. It excludes recording intermediates, production source/audio files,
+`npm run package:source` includes all seven required media assets and the WebVTT/SubRip
+caption files. It excludes recording intermediates, production source/audio files,
 recursive ZIPs, installed dependencies, build output, and private workspace data.
 
 The packaging limits are explicit:

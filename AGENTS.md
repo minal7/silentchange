@@ -41,10 +41,10 @@ Use the actual archive name printed by the tooling instead of assuming a version
   a contract merely to make a failing comparison pass.
 - Preserve historical reports and their frozen contracts. Contract edits create
   new versions; old evidence retains its original meaning.
-- The current input schema is cart/return. Extend validation, types, exports,
+- The input schema supports cart/return inputs with optional context and custom JSON inputs. Extend validation, types, exports,
   consumers, and documentation together if a task introduces another domain.
   Do not bypass validation to make an example fit.
-- Preserve integer cents, basis-point rates, and exact expected-field comparisons.
+- Preserve integer currency minor units, basis-point rates, and exact expected-field comparisons.
   Add relevant boundary cases and a passing control for behavior changes.
 - Keep exceptions, timeouts, malformed output, and incomplete evidence visible.
   Do not turn execution errors into passing checks.

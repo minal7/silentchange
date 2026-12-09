@@ -15,10 +15,12 @@ import {
   Upload,
   GitPullRequest,
   Bot,
+  Store,
 } from 'lucide-react';
 import { DEFAULT_CONTRACT } from '../../core/index.mjs';
 import { downloadFile } from '../lib';
 import AgentSetupView from './AgentSetupView';
+import StoreSetupView from './StoreSetupView';
 
 function Code({
   content,
@@ -62,7 +64,7 @@ export default function GuideView({
   onNew: () => void;
   onNotify: (message: string) => void;
 }) {
-  const [section, setSection] = useState('setup');
+  const [section, setSection] = useState('stores');
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text);
@@ -101,6 +103,7 @@ export default function GuideView({
       <div className="guide-layout">
         <nav className="guide-nav" aria-label="Guide sections">
           {[
+            { id: 'stores', label: 'Store setup', icon: Store },
             { id: 'setup', label: 'Agent setup', icon: Bot },
             { id: 'start', label: 'Start here', icon: BookOpen },
             { id: 'code', label: 'Use your own code', icon: Code2 },
@@ -121,12 +124,13 @@ export default function GuideView({
           <div className="guide-aside-note">
             <span>Small surface. Clear evidence.</span>
             <p>
-              SilentChange v0.2 checks a storefront’s shipping, returns, and
-              discount policies.
+              SilentChange v0.3 checks retail, digital, subscription, and custom
+              store rules with explicit evidence.
             </p>
           </div>
         </nav>
         <article className="guide-article">
+          {section === 'stores' && <StoreSetupView onNotify={onNotify} />}
           {section === 'setup' && <AgentSetupView onNotify={onNotify} />}
           {section === 'start' && (
             <>
@@ -242,8 +246,9 @@ export default function GuideView({
               <p>
                 Each adapter exports an <code>evaluate(input)</code> function
                 and returns JSON-compatible output. Wrap the actual business
-                logic you want to compare. The current input contract supports cart
-                and return scenarios; the complete runnable adapters are in{' '}
+                logic you want to compare. Inputs can describe a cart, a return,
+                or a custom JSON scenario. Store-specific context can travel with
+                each cart or return; the complete runnable adapters are in{' '}
                 <code>examples/</code>.
               </p>
               <Code
@@ -321,7 +326,7 @@ export default function GuideView({
               </div>
               <p>
                 The source includes a reusable composite Action. It evaluates
-                two explicit adapters, generates JSON, HTML, and Markdown
+                two explicit adapters or JSON snapshot files, generates JSON, HTML, and Markdown
                 reports, and fails the check when it finds regressions, baseline
                 drift, or execution errors.
               </p>
@@ -331,7 +336,7 @@ export default function GuideView({
               <p>
                 Copy the SilentChange source into{' '}
                 <code>tools/silentchange</code> in your repository. Add your
-                adapters and independent contract under <code>checks/</code>,
+                adapters or snapshots and independent contract under <code>checks/</code>,
                 then save this workflow as{' '}
                 <code>.github/workflows/business-rules.yml</code>. Paths are
                 relative to your checked-out repository.
@@ -451,6 +456,11 @@ export default function GuideView({
                 authenticate who ran the code or prove that imported outputs are
                 genuine. Imported evidence is always labeled as imported,
                 including uploaded example reports.
+              </p>
+              <p>
+                JSON snapshot mode compares supplied observations without running
+                the store. Missing scenario inputs remain errors. Keep the
+                capture method and source versions with your evidence.
               </p>
               <h3 className="guide-subheading">
                 Only named fields are assertions

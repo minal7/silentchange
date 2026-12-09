@@ -97,9 +97,9 @@ Use the [business rule example template](https://github.com/minal7/silentchange/
 
 A scenario needs a unique stable ID, an existing rule ID, an understandable name and description, a supported input, independently specified expected values, and a `displayKey` naming one expected field. Every rule needs scenario coverage.
 
-The current schema supports cart and return inputs. Extend schema, validation, documentation, and consumers together when proposing another domain. Do not bypass validation to make an adapter fit.
+The schema supports cart and return inputs with optional JSON context, plus custom JSON inputs. Extend schema, validation, documentation, and consumers together when proposing another domain. Do not bypass validation to make an adapter fit.
 
-Money uses integer cents. Rates use basis points, so 1000 means 10%. Useful examples include one cent below a threshold, exactly at it, and one cent above; final eligible days; empty orders; rounding; and interactions between discounts and shipping. Keep the human-readable scenario description true when policy settings change.
+Money uses integer minor units in the contract currency (USD when omitted). Existing fields ending in `Cents` retain their names for compatibility; JPY uses zero decimals and KWD uses three. Rates use basis points, so 1000 means 10%. Useful examples include one cent below a threshold, exactly at it, and one cent above; final eligible days; empty orders; rounding; and interactions between discounts and shipping. Keep the human-readable scenario description true when policy settings change.
 
 ## Add a trusted local adapter
 

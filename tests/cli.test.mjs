@@ -178,6 +178,9 @@ test('child adapter timeouts, early exits, and bad outputs fail closed', async (
     const asyncAdapter = join(directory, 'async.mjs');
     await writeFile(asyncAdapter, 'export async function evaluate(input) { return { kind: input.kind, value: 42 }; }');
     assert.deepEqual(await createLocalEvaluator(asyncAdapter, 2000)({ kind: 'cart' }), { kind: 'cart', value: 42 });
+    const multibyte = join(directory, 'multibyte.mjs');
+    await writeFile(multibyte, 'export function evaluate() { return { value: "界".repeat(350000) }; }');
+    await assert.rejects(createLocalEvaluator(multibyte, 2000)({ kind: 'cart' }), /exceeds 100 KB/);
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
@@ -287,6 +290,22 @@ test('Action rejects missing inputs, escaping paths, symlinks, invalid policies,
     assert.equal(duplicate.code, 2);
     assert.match(duplicate.stderr, /already exist/);
     assert.equal(await readFile(join(directory, first.outputs['report-path']), 'utf8'), before);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('Action accepts no-code JSON snapshots and preserves their provenance', async () => {
+  const { directory, contract } = await actionWorkspace();
+  try {
+    const snapshot = { schemaVersion: 1, observations: [{ input: contract.scenarios[0].input, output: contract.scenarios[0].expected }] };
+    await writeFile(join(directory, 'before.json'), JSON.stringify(snapshot));
+    await writeFile(join(directory, 'after.json'), JSON.stringify(snapshot));
+    const result = await action(directory, { SILENTCHANGE_BASELINE: 'before.json', SILENTCHANGE_CANDIDATE: 'after.json' });
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(result.outputs.status, 'passed');
+    const report = JSON.parse(await readFile(join(directory, result.outputs['report-path']), 'utf8'));
+    assert.equal(report.provenance.kind, 'json-snapshot');
+    assert.equal((await verifyReport(report)).valid, true);
+    assert.match(await readFile(join(directory, result.outputs['html-path']), 'utf8'), /JSON/);
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 

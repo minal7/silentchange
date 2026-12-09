@@ -35,11 +35,18 @@ export function readWorkspace(provided) {
     if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.reports))
       throw new Error('Unsupported workspace format.');
     const seen = new Set();
-    state.reports = parsed.reports.slice(0, 30).filter((report) => {
-      if (!validateReport(report).valid || seen.has(report.id)) return false;
+    let discarded = false;
+    // Recover the newest valid records, even when damaged entries precede them.
+    // Applying the history limit before validation can hide recoverable evidence.
+    for (const report of parsed.reports) {
+      if (state.reports.length === 30) break;
+      if (!validateReport(report).valid || seen.has(report.id)) {
+        discarded = true;
+        continue;
+      }
       seen.add(report.id);
-      return true;
-    });
+      state.reports.push(report);
+    }
     state.contract = validateContract(parsed.contract).valid
       ? parsed.contract
       : null;
@@ -50,7 +57,7 @@ export function readWorkspace(provided) {
       : (state.reports[0]?.id ?? '');
     state.onboardingDismissed = parsed.onboardingDismissed === true;
     if (
-      state.reports.length !== Math.min(parsed.reports.length, 30) ||
+      discarded ||
       !state.contract
     )
       state.error =

@@ -1,11 +1,12 @@
 import { DEFAULT_POLICY, assertPolicy, deepFreeze, isRecord, validateInput, validatePolicy } from './policy.mjs';
-import { isJsonValue } from './json.mjs';
+import { isJsonValue, jsonByteLength, MAX_OUTPUT_BYTES } from './json.mjs';
+import { currencyMinorUnits, formatMoney, validateCurrency } from './money.mjs';
 export { isJsonValue } from './json.mjs';
 
-const money = cents => `$${(cents / 100).toFixed(2)}`;
 const percent = bps => `${bps / 100}%`;
 
-function rulesFor(policy) {
+function rulesFor(policy, currency = 'USD') {
+  const money = amount => formatMoney(amount, currency);
   return [
     { id: 'shipping-threshold', title: 'Free-shipping threshold', category: 'shipping', severity: 'high',
       description: `Shipping is free ${policy.shippingThresholdInclusive ? 'at or above' : 'above'} ${money(policy.freeShippingThresholdCents)}.` },
@@ -16,7 +17,7 @@ function rulesFor(policy) {
     { id: 'returns-window', title: 'Return eligibility window', category: 'returns', severity: 'high',
       description: `Returns are eligible ${policy.returnWindowInclusive ? 'through' : 'before'} day ${policy.returnWindowDays} after delivery.` },
     { id: 'restocking-fee', title: 'Restocking fee and refund', category: 'returns', severity: 'high',
-      description: `Eligible returns deduct ${percent(policy.restockingFeeBps)} of the order total, rounded to the nearest cent.` },
+      description: `Eligible returns deduct ${percent(policy.restockingFeeBps)} of the order total, rounded to the nearest ${currency === 'USD' ? 'cent' : 'currency minor unit'}.` },
     { id: 'coupon-rate', title: 'Coupon discount', category: 'discounts', severity: 'medium',
       description: `A valid coupon uses a ${percent(policy.couponDiscountBps)} discount rate, subject to the discount cap. No coupon means no discount.` },
     { id: 'coupon-cap', title: 'Maximum coupon discount', category: 'discounts', severity: 'medium',
@@ -59,27 +60,51 @@ export const DEFAULT_CONTRACT = deepFreeze({
  */
 export function createContract(policy, options = {}) {
   assertPolicy(policy);
+  const currency = options.currency ?? 'USD';
+  const currencyValidation = validateCurrency(currency);
+  if (!currencyValidation.valid) throw new Error(currencyValidation.errors.join(' '));
+  const money = amount => formatMoney(amount, currency);
   const approved = { ...policy };
+  const unit = 10 ** currencyMinorUnits(currency);
+  const bounded = amount => Math.min(100000000, amount);
+  const standardSubtotal = 100 * unit;
   const threshold = approved.freeShippingThresholdCents;
   const thresholdRule = (amount, originalSubtotal = amount) => originalSubtotal === 0 ? 0 : (approved.shippingThresholdInclusive ? amount >= threshold : amount > threshold) ? 0 : approved.shippingFeeCents;
   const discountFor = (subtotal, count) => Math.min(subtotal, approved.maxCouponDiscountCents,
     Math.round(subtotal * approved.couponDiscountBps * (approved.allowCouponStacking ? count : Math.min(count, 1)) / 10000));
   const eligibleAt = day => approved.returnWindowInclusive ? day <= approved.returnWindowDays : day < approved.returnWindowDays;
   const withinDay = Math.max(0, Math.min(10, approved.returnWindowDays - 1));
-  const couponSubtotal = Math.min(100000000, threshold + 2000);
+  const preferredCouponSubtotal = bounded(threshold + 20 * unit);
+  const crossesShippingBoundary = subtotal => thresholdRule(subtotal, subtotal)
+    !== thresholdRule(subtotal - discountFor(subtotal, 1), subtotal);
+  // A fixed amount above the threshold can remain eligible after a small coupon,
+  // leaving a before/after-discount shipping change completely untested.
+  const couponSubtotal = crossesShippingBoundary(preferredCouponSubtotal) ? preferredCouponSubtotal
+    : bounded(Math.max(1, threshold + (approved.shippingThresholdInclusive ? 0 : 1)));
   const scenarios = structuredClone(DEFAULT_SCENARIOS);
   const byId = id => scenarios.find(scenario => scenario.id === id);
-  for (const [id, subtotal] of [['ship-below', Math.max(0, threshold - 1)], ['ship-exact', threshold], ['ship-above', Math.min(100000000, threshold + 10000)]]) {
+  for (const scenario of scenarios) {
+    if (scenario.input.kind === 'return') scenario.input.orderTotalCents = scenario.id === 'restock-round' ? 100 * unit - 1 : 200 * unit;
+    if (scenario.id.startsWith('coupon-') || scenario.id === 'ship-flat') scenario.input.subtotalCents = standardSubtotal;
+  }
+  // Keep the cap checks at the approved store's actual boundary. Fixed sample
+  // subtotals can sit below a larger cap and silently miss a cap regression.
+  const capSubtotal = approved.couponDiscountBps === 0 ? 500 * unit
+    : Number((BigInt(approved.maxCouponDiscountCents) * 10000n + BigInt(approved.couponDiscountBps) - 1n) / BigInt(approved.couponDiscountBps));
+  byId('coupon-at-cap').input.subtotalCents = bounded(capSubtotal);
+  byId('coupon-above-cap').input.subtotalCents = bounded(capSubtotal + 300 * unit);
+  for (const [id, subtotal] of [['ship-below', Math.max(0, threshold - 1)], ['ship-exact', threshold], ['ship-above', bounded(threshold + 100 * unit)]]) {
     const scenario = byId(id);
     scenario.input.subtotalCents = subtotal;
     scenario.expected = { shippingCents: thresholdRule(subtotal) };
+    if (id === 'ship-below' && currency !== 'USD') scenario.name = 'One minor unit below the threshold';
     if (id === 'ship-below' && subtotal === threshold) scenario.name = 'An empty cart at a zero threshold';
     if (id === 'ship-above' && subtotal === threshold) scenario.name = 'At the maximum supported subtotal';
     scenario.description = `An order of ${money(subtotal)} has ${money(scenario.expected.shippingCents)} shipping under the approved threshold.`;
   }
-  byId('ship-flat').expected = { shippingCents: thresholdRule(10000), totalCents: 10000 + thresholdRule(10000) };
-  byId('ship-flat').name = 'Shipping for a $100.00 order';
-  byId('ship-flat').description = `A ${money(10000)} order has ${money(thresholdRule(10000))} shipping and a ${money(10000 + thresholdRule(10000))} total.`;
+  byId('ship-flat').expected = { shippingCents: thresholdRule(standardSubtotal), totalCents: standardSubtotal + thresholdRule(standardSubtotal) };
+  byId('ship-flat').name = `Shipping for a ${money(standardSubtotal)} order`;
+  byId('ship-flat').description = `A ${money(standardSubtotal)} order has ${money(thresholdRule(standardSubtotal))} shipping and a ${money(standardSubtotal + thresholdRule(standardSubtotal))} total.`;
   byId('ship-coupon').input.subtotalCents = couponSubtotal;
   const shippingBasis = approved.freeShippingBasis === 'subtotal' ? couponSubtotal : couponSubtotal - discountFor(couponSubtotal, 1);
   byId('ship-coupon').expected = { shippingCents: thresholdRule(shippingBasis, couponSubtotal) };
@@ -109,14 +134,15 @@ export function createContract(policy, options = {}) {
       scenario.name = approved.allowCouponStacking ? 'Two coupons can stack' : 'Two coupons do not stack';
       scenario.expected.couponsApplied = approved.allowCouponStacking ? 2 : 1;
     }
-    if (id === 'coupon-one') scenario.name = 'One coupon on a $100.00 order';
+    if (id === 'coupon-one') scenario.name = `One coupon on a ${money(standardSubtotal)} order`;
     if (id === 'coupon-above-cap' || id === 'coupon-at-cap') scenario.name = `Coupon discount on a ${money(scenario.input.subtotalCents)} order`;
   }
   const contract = {
     id: options.id ?? DEFAULT_CONTRACT.id, name: options.name ?? DEFAULT_CONTRACT.name,
     version: options.version ?? DEFAULT_CONTRACT.version + 1,
     description: 'Human-edited business policy. Assertions were regenerated from the approved terms; review the example inputs and expected outputs before using this contract.',
-    policy: approved, rules: rulesFor(approved), scenarios,
+    ...(options.currency !== undefined ? { currency } : {}),
+    policy: approved, rules: rulesFor(approved, currency), scenarios,
   };
   const validation = validateContract(contract);
   if (!validation.valid) throw new Error(validation.errors.join(' '));
@@ -128,6 +154,7 @@ export function validateContract(contract) {
   if (!isJsonValue(contract, { maxDepth: 16 }) || !isRecord(contract)) return { valid: false, errors: ['Contract must contain bounded, plain JSON data.'] };
   for (const key of ['id', 'name', 'description']) if (typeof contract[key] !== 'string' || !contract[key].trim() || contract[key].length > 4000) errors.push(`Contract ${key} must be a nonempty string (at most 4000 characters).`);
   if (!Number.isSafeInteger(contract.version) || contract.version < 1) errors.push('Contract version must be a positive integer.');
+  if (Object.hasOwn(contract, 'currency')) errors.push(...validateCurrency(contract.currency).errors);
   errors.push(...validatePolicy(contract.policy).errors);
   if (!Array.isArray(contract.rules) || !contract.rules.length || contract.rules.length > 100) errors.push('Contract needs between 1 and 100 rules.');
   if (!Array.isArray(contract.scenarios) || !contract.scenarios.length || contract.scenarios.length > 1000) errors.push('Contract needs between 1 and 1000 scenarios.');
@@ -139,7 +166,7 @@ export function validateContract(contract) {
     if (typeof rule.id !== 'string') continue;
     if (ruleIds.has(rule.id)) errors.push(`Duplicate rule id: ${rule.id}.`);
     ruleIds.add(rule.id);
-    if (!['shipping', 'returns', 'discounts'].includes(rule.category)) errors.push(`Unknown category for rule ${rule.id}.`);
+    if (!['shipping', 'returns', 'discounts', 'custom'].includes(rule.category)) errors.push(`Unknown category for rule ${rule.id}.`);
     if (!['high', 'medium', 'low'].includes(rule.severity)) errors.push(`Unknown severity for rule ${rule.id}.`);
   }
   const scenarioIds = new Set();
@@ -154,7 +181,10 @@ export function validateContract(contract) {
     covered.add(scenario.ruleId);
     try { validateInput(scenario.input); } catch (error) { errors.push(`${scenario.id}: ${error.message}`); }
     if (!isRecord(scenario.expected) || !Object.keys(scenario.expected).length || !isJsonValue(scenario.expected)) errors.push(`${scenario.id}: expected values must be a nonempty JSON object.`);
-    else if (typeof scenario.displayKey !== 'string' || !Object.hasOwn(scenario.expected, scenario.displayKey)) errors.push(`${scenario.id}: displayKey must name an expected field.`);
+    else {
+      if (jsonByteLength(scenario.expected) > MAX_OUTPUT_BYTES) errors.push(`${scenario.id}: expected values exceed the 100 KB adapter-output limit.`);
+      if (typeof scenario.displayKey !== 'string' || !Object.hasOwn(scenario.expected, scenario.displayKey)) errors.push(`${scenario.id}: displayKey must name an expected field.`);
+    }
   }
   for (const id of ruleIds) if (!covered.has(id)) errors.push(`Rule ${id} has no scenarios.`);
   return { valid: errors.length === 0, errors };

@@ -104,7 +104,7 @@ async function collectLaunchMedia() {
     files.push(relative);
   }
   for (const entry of await readdir(join(root, 'docs/media'), { withFileTypes: true })) {
-    if (!entry.name.startsWith('.') && !excludedFile.test(entry.name) && extname(entry.name).toLowerCase() === '.vtt') {
+    if (!entry.name.startsWith('.') && !excludedFile.test(entry.name) && ['.vtt', '.srt'].includes(extname(entry.name).toLowerCase())) {
       const relative = `docs/media/${entry.name}`;
       if (!(await sourceStat(relative)).isFile()) throw new Error(`Expected a regular caption file: ${relative}`);
       files.push(relative);
@@ -131,6 +131,10 @@ async function createArchive() {
     catch (error) { if (error.code !== 'ENOENT') throw error; }
   }
   for (const [directory, extensions] of Object.entries(trees)) await collect(directory, extensions);
+  // Optional top-level documents may already be in the required allowlist.
+  // Each path must have exactly one archive entry; duplicate names make
+  // extraction and integrity comparisons dependent on the ZIP reader.
+  files.splice(0, files.length, ...new Set(files));
   files.sort();
   if (files.length > 0xffff) throw new Error('Source archive exceeds ZIP entry limit.');
 

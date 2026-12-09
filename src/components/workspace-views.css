@@ -29,6 +29,8 @@
 .workspace-input-wrap > span { position: absolute; top: 50%; transform: translateY(-50%); color: #756d63; font-size: 14px; pointer-events: none; }
 .workspace-input-wrap.has-prefix > span { left: 12px; }
 .workspace-input-wrap.has-prefix input { padding-left: 27px; }
+.workspace-input-wrap.currency-prefix input { padding-left: 55px; }
+.workspace-input-wrap.currency-prefix > span { font-size: 12px; font-weight: 600; }
 .workspace-input-wrap.has-suffix > span { right: 12px; }
 .workspace-input-wrap.has-suffix input { padding-right: 46px; }
 .workspace-field-error { font-size: 13px; color: #a8392e; line-height: 1.5; margin: 6px 0 0; }

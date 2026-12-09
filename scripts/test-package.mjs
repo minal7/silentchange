@@ -29,7 +29,7 @@ try {
   assert.equal(packed.code, 0, packed.stderr);
   const [metadata] = JSON.parse(packed.stdout);
   const paths = metadata.files.map(file => file.path);
-  for (const required of ['package.json', 'cli/silentchange.mjs', 'cli/adapter-worker.mjs', 'cli/output.mjs', 'cli/onboarding.mjs', 'cli/contract-file.mjs', 'core/index.mjs', 'core/index.d.mts', 'core/json.mjs', 'examples/contract.json', 'docs/CLI.md', 'LICENSE']) {
+  for (const required of ['package.json', 'cli/silentchange.mjs', 'cli/adapter-worker.mjs', 'cli/output.mjs', 'cli/onboarding.mjs', 'cli/contract-file.mjs', 'cli/project-config.mjs', 'cli/snapshots.mjs', 'cli/starter-examples.mjs', 'core/index.mjs', 'core/index.d.mts', 'core/json.mjs', 'core/money.mjs', 'core/store-presets.mjs', 'examples/contract.json', 'docs/CLI.md', 'docs/STORES.md', 'LICENSE']) {
     assert.ok(paths.includes(required), `Published CLI package is missing ${required}`);
   }
   assert.ok(paths.every(path => !path.split('/').some(part => ['.git', '.openai', 'node_modules', 'dist', 'downloads', 'reports'].includes(part)) && !path.split('/').at(-1).startsWith('.env')));
@@ -64,16 +64,32 @@ try {
   const starterRegression = await npm(starterArgs, temporary);
   assert.equal(starterRegression.code, 1, starterRegression.stderr);
   const starterSummary = JSON.parse(starterRegression.stdout).summary;
-  assert.deepEqual([starterSummary.total, starterSummary.passed, starterSummary.regressions, starterSummary.errors], [3, 2, 1, 0]);
+  assert.equal(starterSummary.total, 16);
+  assert.ok(starterSummary.regressions > 0);
+  assert.equal(starterSummary.errors, 0);
   const candidateIndex = starterArgs.indexOf('--candidate') + 1;
   starterArgs[candidateIndex] = '.silentchange/baseline.mjs';
   const starterPassing = await npm(starterArgs, temporary);
   assert.equal(starterPassing.code, 0, starterPassing.stderr);
-  assert.equal(JSON.parse(starterPassing.stdout).summary.passed, 3);
+  assert.equal(JSON.parse(starterPassing.stdout).summary.passed, 16);
+
+  // Exercise the installed package's new route, including non-USD custom input.
+  // This catches missing modules and generated path errors that source tests miss.
+  const snapshotInit = await npm(['exec', '--offline', '--', 'silentchange', 'init', 'subscription-checks', '--preset', 'subscription', '--currency', 'KWD', '--mode', 'snapshot'], temporary);
+  assert.equal(snapshotInit.code, 0, snapshotInit.stderr);
+  const snapshotDoctor = await npm(['exec', '--offline', '--', 'silentchange', 'doctor', 'subscription-checks'], temporary);
+  assert.equal(snapshotDoctor.code, 0, snapshotDoctor.stderr);
+  const snapshotRun = await npm(['exec', '--offline', '--', 'silentchange', 'run', 'subscription-checks'], temporary);
+  assert.equal(snapshotRun.code, 1, snapshotRun.stderr);
+  const snapshotReport = JSON.parse(snapshotRun.stdout);
+  assert.equal(snapshotReport.contract.currency, 'KWD');
+  assert.equal(snapshotReport.provenance.kind, 'json-snapshot');
+  assert.equal(snapshotReport.summary.regressions, 1);
+  assert.equal(snapshotReport.summary.errors, 0);
 
   const consumer = await execute(process.execPath, ['--input-type=module', '-e', 'const core = await import("silentchange"); const exports = await import("silentchange/export"); const report = await core.runComparison({ fixtureId: "safe-refactor" }); if (!(await core.verifyReport(report)).valid || !(await exports.reportToHtml(report)).startsWith("<!doctype html>")) process.exit(1);'], { cwd: temporary, env: environment, timeout: 30_000 });
   assert.equal(consumer.stderr, '');
-  console.log(`Package smoke passed: ${metadata.filename}; offline install; installed executable; version; pass/regression/error exits; init/doctor; starter controls; ESM core and export imports.`);
+  console.log(`Package smoke passed: ${metadata.filename}; offline install; installed executable; version; pass/regression/error exits; init/doctor; retail controls; KWD subscription snapshots; saved run config; ESM core and export imports.`);
 } catch (error) {
   console.error(`Package smoke failed: ${error.message}`);
   process.exitCode = 1;

@@ -1,4 +1,6 @@
 import type { Adapter, ComparisonReport, Contract, Fixture, JsonValue, Policy, StoreInput, Summary, ValidationResult } from './types.js';
+export { STORE_PRESETS, normalizeStoreSetup, createStoreContract } from './store-presets.mjs';
+export type { StorePreset, StoreMode, StoreSetupInput, StoreSetup } from './store-presets.mjs';
 
 export const ENGINE_VERSION: string;
 export const SCHEMA_VERSION: 1;
@@ -10,7 +12,10 @@ export function getFixture(id: string): Fixture;
 export function evaluateStore(policy: Policy, input: StoreInput): Record<string, JsonValue>;
 export function validatePolicy(policy: unknown): ValidationResult;
 export function validateInput(input: unknown): void;
-export function createContract(policy: Policy, options?: { id?: string; name?: string; version?: number }): Contract;
+export function validateCurrency(currency: unknown): ValidationResult;
+export function currencyMinorUnits(currency?: string): number;
+export function formatMoney(minorUnits: number, currency?: string): string;
+export function createContract(policy: Policy, options?: { id?: string; name?: string; version?: number; currency?: string }): Contract;
 export function validateContract(contract: unknown): ValidationResult;
 export function contractDigest(contract: Contract): Promise<string>;
 export function canonicalJson(value: unknown): string;

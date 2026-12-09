@@ -57,3 +57,17 @@ test('unavailable or full storage reports failure while preserving the prior pay
   assert.equal(saveWorkspace([], DEFAULT_CONTRACT, {}, full), false);
   assert.equal(full.getItem(STORAGE_KEY), original);
 });
+
+test('workspace recovery finds valid evidence after thirty damaged or duplicate entries', async () => {
+  const first = await runComparison({ fixtureId: 'safe-refactor' });
+  const second = await runComparison({ fixtureId: 'checkout-redesign' });
+  for (const prefix of [Array(30).fill({ invalid: true }), Array(30).fill(first)]) {
+    const original = JSON.stringify({ version: 1, reports: [...prefix, second], contract: DEFAULT_CONTRACT, activeId: second.id });
+    const storage = memoryStorage({ [STORAGE_KEY]: original });
+    const recovered = readWorkspace(storage);
+    assert.equal(recovered.activeId, second.id);
+    assert.ok(recovered.reports.some(report => report.id === second.id));
+    assert.ok(recovered.error);
+    assert.equal(storage.getItem(STORAGE_KEY), original);
+  }
+});

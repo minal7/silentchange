@@ -1,6 +1,6 @@
 # SilentChange: product specification
 
-**Release:** v0.2.0 public beta
+**Release:** v0.3.0 public beta
 
 **Updated for launch:** December 8, 2026, Pacific time
 
@@ -16,7 +16,7 @@ It evaluates a baseline and a candidate against the same explicit contract, then
 
 The release includes a React web workspace, a shared deterministic engine, a dependency-free Node CLI, trusted application adapters, a reusable GitHub Action, JSON import, three export formats, and a downloadable source archive. A small initializer, read-only setup diagnostics, copyable agent setup prompts, and per-finding agent handoffs connect the demonstration to real project integration. Node.js 22.12 or later is required for local commands and development; the npm packages support browser/build development rather than the CLI runtime. The first visit runs a controlled example automatically. Accounts, credentials, or a repository connection are not needed to use SilentChange.
 
-The examples contain deliberately seeded changes. They demonstrate detection, not an empirical failure rate for an AI system. The current schema supports cart and return inputs; other domains require a schema extension. A passing result covers the supplied inputs and asserted fields, not every possible application behavior.
+The examples contain deliberately seeded changes. They demonstrate detection, not an empirical failure rate for an AI system. The schema supports cart/return inputs with optional context and custom JSON inputs for other declared behaviors. A passing result covers the supplied inputs and asserted fields, not every possible application behavior.
 
 ### Delivered experience
 
@@ -28,8 +28,8 @@ The examples contain deliberately seeded changes. They demonstrate detection, no
 | Playground | Both versions execute real policy functions against shared checkout or return inputs |
 | Evidence review | Status filters, search, six-row pagination, and complete scenario details |
 | Finding handoff | Copy one verified finding as Markdown or a status-aware agent prompt, with selectable text when clipboard access fails |
-| Starter setup | `init` creates one shipping rule with three boundary scenarios, runnable positive/negative controls, and an inactive workflow example |
-| Setup diagnostics | `doctor` checks Node, the JSON contract, and adapter-file presence without importing or executing adapters |
+| Starter setup | `init` creates retail, digital, subscription, or custom examples with currency settings, positive/negative controls, saved run paths, and an inactive workflow example |
+| Setup diagnostics | `doctor` checks Node, saved configuration, the JSON contract, and adapter/snapshot files; it checks snapshot coverage without importing or executing adapters |
 | Agent onboarding | Copy, preview, or download a prompt for a working example or one real application rule |
 | History and recovery | Latest 30 unique report IDs, active contract, selected report, and dismissed onboarding retained; original damaged payload preserved until explicit replacement |
 | Portability | Full JSON, Markdown, and standalone HTML reports; JSON import up to 5 MiB |
@@ -81,7 +81,7 @@ A developer writes explicit scenarios and trusted baseline/candidate adapters, r
 
 ### Agent-assisted setup and investigation
 
-The Guide offers two ordinary task prompts: try a working starter, or integrate one real business rule. The user can read, copy, or download the chosen prompt and paste it into an agent with project and terminal access. The setup prompts distinguish the small three-scenario starter from the sixteen-scenario storefront demonstration and from application coverage. They instruct the agent to preserve a stable baseline, keep expected values independent, and demonstrate both positive and negative controls before adding CI.
+The Guide offers two ordinary task prompts: try a working starter, or integrate one real business rule. The user can read, copy, or download the chosen prompt and paste it into an agent with project and terminal access. The setup prompts distinguish controlled starter examples from application coverage; retail has sixteen scenarios, digital products ten, and subscription/custom examples three. They instruct the agent to preserve a stable baseline, keep expected values independent, and demonstrate both positive and negative controls before adding CI.
 
 From a finding, the user can copy issue-ready evidence or a prompt to investigate that exact scenario. The wording follows the observed outcome: a regression requests a repair, drift asks for the existing disagreement to be explained, errors need execution diagnostics, and preserved/fixed results receive review instructions. Copying prepares a handoff; it does not run the agent or change any implementation, contract, or report.
 
@@ -95,7 +95,7 @@ The eight rules cover free-shipping threshold, standard shipping fee, shipping e
 
 **Delivered behavior and acceptance criteria**
 
-- Money is entered as USD decimals and parsed exactly into integer cents. More than two fractional digits, negative values, exponent notation, and out-of-range inputs are rejected.
+- Money is entered in the contract currency and parsed exactly into integer minor units. More fractional digits than that currency supports, negative values, exponent notation, and out-of-range inputs are rejected.
 - Money settings are bounded from $0 to $1,000,000. Rates are bounded from 0% to 100%, with two decimal places of percentage precision. The return window is an integer from 0 to 3,650 days.
 - Percentage calculations round to the nearest cent, with halves rounded up for nonnegative values.
 - Field-level errors remain associated with their inputs; invalid drafts cannot be saved.
@@ -179,7 +179,7 @@ Exports can contain test data, observed outputs, and local paths. The release ha
 
 ### F8. Local CLI and trusted adapters
 
-The working command supports fixtures and local modules exporting `evaluate(input)`. The browser and CLI share comparison semantics and serialization. Complete examples are provided in `examples/`; detailed commands and options are in [CLI.md](CLI.md).
+The working command supports fixtures, local modules exporting `evaluate(input)`, and JSON snapshot files. The browser and CLI share comparison semantics and serialization. Complete examples are provided in `examples/`; detailed commands and options are in [CLI.md](CLI.md).
 
 Each local adapter call executes in a fresh child process, with a configurable per-scenario timeout of 50–60,000 ms, default 5,000 ms. Exceptions, premature exit, timeout, malformed output, and excessive console output fail explicitly. This process boundary controls execution and failures; it is not a sandbox for untrusted code.
 
@@ -203,7 +203,7 @@ A repository GitHub Actions workflow is configured for Node 22, 24, and 26, with
 
 ### F10. Reusable GitHub Action
 
-The composite Action at `action.yml` runs baseline and candidate adapters against an explicit contract after the consuming repository has been checked out. It installs Node 24 and runs the dependency-free CLI. Inputs identify the three repository-relative files, report directory, timeout, and whether findings should fail the step. Paths stay within the checkout, symlinks are rejected, and existing report files are protected.
+The composite Action at `action.yml` compares baseline and candidate adapters or JSON snapshots against an explicit contract after the consuming repository has been checked out. It installs Node 24 and runs the dependency-free CLI. Inputs identify the three repository-relative files, report directory, timeout, and whether findings should fail the step. Paths stay within the checkout, symlinks are rejected, and existing report files are protected.
 
 The Action writes `evidence.json`, `report.html`, and `report.md`, exposes report paths and outcome counts, and adds a job summary. Findings fail by default; `fail-on-findings: false` permits a completed comparison with findings, while execution/configuration errors still fail. A consuming workflow can upload reports with an explicit later artifact step. The Action does not post comments, publish reports, discover business rules, or authenticate supplied code.
 
@@ -211,13 +211,15 @@ The Action writes `evidence.json`, `report.html`, and `report.md`, exposes repor
 
 ### F11. Starter setup and preflight
 
-`node cli/silentchange.mjs init` creates a new `.silentchange/` folder in the current working directory. An optional directory argument selects a different location. The six generated files are two standalone adapters, `contract.json`, a README, an inactive GitHub Action example, and a `.gitignore` for generated reports.
+`node cli/silentchange.mjs init` creates a new `.silentchange/` folder in the current working directory. An optional directory argument selects a different location. The eight generated files are baseline/candidate adapters or JSON snapshots, `contract.json`, `silentchange.json` for saved run paths, `store.json` for initialization settings, a README, an inactive GitHub Action example, and a `.gitignore` for generated reports.
 
-The starter's independently written expectations cover one cent below, exactly at, and one cent above a free-shipping threshold. The deliberately changed candidate fails the exact-threshold case: two scenarios pass and one is a regression, producing exit **1**. Using the baseline as both adapters gives three passing scenarios and exit **0**. These outcomes demonstrate the starter; they do not assert coverage of a consuming application.
+The default retail starter has 16 independently specified scenarios spanning shipping, returns, and discounts. Its deliberately changed candidate fails the exact shipping threshold: 15 scenarios pass and one is a regression, producing exit **1**. The digital preset has 10 scenarios; subscription and custom presets each have three. Each unmodified preset has one deliberate regression, while its baseline self-comparison passes every scenario and exits **0**. Approved policy overrides can change the finding count. These outcomes demonstrate the starter; they do not assert coverage of a consuming application.
+
+`node cli/silentchange.mjs run` uses the saved paths in `.silentchange/silentchange.json`; an optional directory selects another setup. Repeated runs do not regenerate the contract or rewrite earlier evidence.
 
 Initialization refuses an existing destination, including an empty directory or a symbolic link. It has no overwrite option and does not activate a workflow. The parent directory must exist. If writing the new folder fails, the partial folder remains available for inspection rather than being deleted.
 
-`node cli/silentchange.mjs doctor` reads the selected setup and checks the supported Node version, valid JSON contract, and presence of both adapter files. It exits **0** for successful preflight and **2** for a setup failure. It does not import adapters, check their dependencies, execute `evaluate(input)`, or prove business behavior. Those checks require an actual comparison.
+`node cli/silentchange.mjs doctor` reads the selected setup and checks the supported Node version, saved configuration, valid JSON contract, and both adapter or snapshot files. For snapshots it also checks unique observations and coverage of every contract input. It exits **0** for successful preflight and **2** for a setup failure. It does not import adapters, check their dependencies, execute `evaluate(input)`, or prove business behavior. Those checks require an actual comparison.
 
 **Dependencies:** CLI argument handling, the shared bounded contract reader, filesystem operations, and the supported contract schema. **Downstream effects:** the generated files become editable integration inputs. Replacing examples with real adapters and independently reviewed expectations is a separate, explicit step. The generated workflow remains inactive until the user or their agent installs it in the consuming repository.
 
@@ -254,7 +256,7 @@ Copying uses the clipboard only after user action. Clipboard failure reveals sel
 | Alter report contents | Evidence and metadata may disagree | A forged pass could mislead a reviewer | Recompute classifications/counts and verify contract SHA-256 |
 | Run the GitHub Action | Executes trusted adapters in CI | Findings can fail a job and reports can be uploaded | Explicit failure policy, bounded paths, report outputs, and consumer-controlled artifact sharing |
 | Initialize a starter | Creates a new example folder | A user can reproduce one failing and one passing control | Existing destinations are refused; the sample is clearly identified as controlled coverage |
-| Run setup diagnostics | Checks runtime, contract, and adapter-file presence | The files can proceed to a real comparison | No adapter code is executed; preflight success is not called behavior verification |
+| Run setup diagnostics | Checks runtime, configuration, contract, input files, and snapshot coverage | The files can proceed to a real comparison | No adapter code is executed; preflight success is not called behavior verification |
 | Copy a setup prompt | Creates an agent task from a versioned prompt file | An external agent may modify the consuming project | Separate demo/integration paths, stable-baseline guidance, independent expectations, and control requirements |
 | Copy a finding or investigation prompt | Formats one verified report snapshot | Evidence can leave the browser through a user-directed handoff | Origin labels, explicit field coverage, bounded text, review reminder, and manual clipboard fallback |
 | Repair code after a handoff | Changes an external implementation | The previous report no longer describes the new candidate | Prompts require a new comparison; historical snapshots and expected values remain independent |
@@ -350,12 +352,30 @@ The automated suite covers fixture outcomes, integer-money boundaries, baseline 
 
 Release validation uses `npm test`, `npm run build`, and `npm run test:package`; the configured CI matrix provides the remote gates when run. The new agent setup and finding actions also require desktop/mobile browser checks, including manual-copy fallback and keyboard access. Test counts and remote run status are release evidence, not assumed from the existence of a workflow file. Browser observations establish interaction behavior; source and automated checks establish different parts of correctness. Consult the release's actual CI run and delivery notes for the final launch verification. This specification makes no broad performance or formal accessibility certification claim.
 
-## 12. Future scope, separate from v0.2
+## Store portability in v0.3
+
+Store setup shares validation and preset definitions with the CLI. A user chooses
+physical goods, digital products, subscriptions, or custom rules, then selects a
+currency and either adapter execution or supplied JSON observations. Platform
+selection changes integration guidance; it does not claim a live connection.
+The setup produces a downloadable configuration and a tailored agent prompt.
+
+| Feature | Interaction and boundary |
+| --- | --- |
+| Currency | Determines display and decimal entry precision, while comparisons retain exact integer units; omitted currency means USD for existing reports. |
+| Store preset | Produces a controlled contract and a deliberately changed candidate; both need replacement or review before claiming real-store coverage. |
+| Custom input/context | Allows arbitrary declared store data; the sample evaluator refuses unsupported inputs, while adapters and snapshot lookups receive them unchanged. |
+| Snapshot mode | Removes the need for executable adapters, but requires actual observed outputs for every input; absent observations are errors, never passes. |
+| Saved run configuration | Makes repeat comparisons one command without changing expected values or silently rebuilding a contract. |
+| Generated boundaries | Follow the approved coupon cap and shipping/coupon interaction so policy changes do not leave misleading fixed example amounts. |
+| Recovery and errors | Invalid stored records do not hide later valid history, and failed comparisons retain a visible explanation. |
+
+## 12. Future scope, separate from v0.3
 
 | Priority | Possible addition | Dependency or tradeoff |
 | --- | --- | --- |
 | Next | More real-application adapter examples | Needs deterministic application logic and explicit expected outputs |
-| Next | Additional domain templates and schemas | Requires independent review of expected behavior and input validation |
+| Next | More domain-specific templates | Custom JSON inputs are supported; each new template still needs independent review of its expected behavior |
 | Next | Richer CI review presentation | Builds on the reusable Action and its artifact outputs; requires repository-specific configuration |
 | Later | Actual coding-agent execution and comparison | Credentials, repeated runs, budgets, environment isolation, and accurate provenance |
 | Later | Authenticated pull-request integration | Repository access and careful execution boundaries |

@@ -1,8 +1,9 @@
 import { DEFAULT_CONTRACT, isJsonValue, validateContract } from './contract.mjs';
 import { getFixture } from './fixtures.mjs';
 import { deepFreeze, evaluateStore, isRecord, POLICY_FIELDS, validatePolicy } from './policy.mjs';
+import { jsonByteLength, MAX_OUTPUT_BYTES, MAX_REPORT_BYTES } from './json.mjs';
 
-export const ENGINE_VERSION = '1.0.0';
+export const ENGINE_VERSION = '1.1.0';
 export const SCHEMA_VERSION = 1;
 const STATUS_FIELDS = { pass: 'passed', regression: 'regressions', 'baseline-drift': 'baselineDrift', fixed: 'fixed', error: 'errors' };
 const RULE_FIELDS = {
@@ -20,7 +21,9 @@ const ruleFields = id => Object.hasOwn(RULE_FIELDS, id) ? RULE_FIELDS[id] : [];
 // Check the entire untrusted envelope before recursive comparison or schema diagnostics.
 // These limits also cover unknown extension fields, not just fields rendered by the UI.
 function isBoundedReportJson(root) {
-  return isJsonValue(root, { maxDepth: 32 });
+  // Match the browser import cap, including UTF-8 bytes and the formatted JSON
+  // produced by the CLI. Otherwise a valid run can export evidence it cannot reopen.
+  return isJsonValue(root, { maxDepth: 32 }) && jsonByteLength(root, { pretty: true }) + 1 <= MAX_REPORT_BYTES;
 }
 
 export function canonicalJson(value) {
@@ -55,7 +58,7 @@ async function capture(evaluate, input) {
   try {
     const actual = await evaluate(structuredClone(input));
     if (!isRecord(actual) || !isJsonValue(actual)) throw new Error('Adapter must return a plain, finite JSON object.');
-    if (JSON.stringify(actual).length > 100000) throw new Error('Adapter output exceeds 100 KB.');
+    if (jsonByteLength(actual) > MAX_OUTPUT_BYTES) throw new Error('Adapter output exceeds 100 KB of UTF-8 JSON.');
     return { actual: structuredClone(actual) };
   } catch (error) { return { actual: null, error: errorText(error) }; }
 }
@@ -99,7 +102,7 @@ export async function runAdapterComparison({ contract = DEFAULT_CONTRACT, baseli
     if (!adapter || typeof adapter.evaluate !== 'function' || typeof adapter.label !== 'string' || !adapter.label.trim() || adapter.label.length > 4000) throw new Error(`A ${name} label of at most 4000 characters and evaluate function are required.`);
     if (adapter.policy !== undefined && !validatePolicy(adapter.policy).valid) throw new Error(`Invalid ${name} policy.`);
   }
-  if (!isJsonValue(provenance) || !isRecord(provenance) || !['controlled-fixture', 'local-adapter'].includes(provenance.kind) || typeof provenance.description !== 'string') throw new Error('Invalid comparison provenance.');
+  if (!isJsonValue(provenance) || !isRecord(provenance) || !['controlled-fixture', 'local-adapter', 'json-snapshot'].includes(provenance.kind) || typeof provenance.description !== 'string') throw new Error('Invalid comparison provenance.');
   if (typeof title !== 'string' || !title.trim() || title.length > 4000) throw new Error('Comparison title must be nonempty and at most 4000 characters.');
   if (!(fixtureId === null || typeof fixtureId === 'string') || typeof sourcePath !== 'string') throw new Error('Comparison source metadata must use strings.');
   const snapshot = deepFreeze(structuredClone(contract));
@@ -146,6 +149,8 @@ export async function runAdapterComparison({ contract = DEFAULT_CONTRACT, baseli
     baseline: { label: baselineLabel, policy: baselinePolicy }, candidate: { label: candidateLabel, policy: candidatePolicy },
     results, summary: summarizeResults(results), durationMs: Math.round((performance.now() - start) * 100) / 100,
   };
+  const reportValidation = validateReport(report);
+  if (!reportValidation.valid) throw new Error(`Comparison could not produce a portable report: ${reportValidation.errors.join(' ')} Reduce the number of scenarios or the output and metadata size.`);
   return deepFreeze(report);
 }
 
@@ -194,7 +199,7 @@ function validateReportContents(report) {
   if (!(report.fixtureId === null || typeof report.fixtureId === 'string')) errors.push('Report fixtureId must be a string or null.');
   if (!Number.isFinite(report.durationMs) || report.durationMs < 0) errors.push('Report durationMs must be a nonnegative number.');
   if (typeof report.contractHash !== 'string' || !/^[a-f0-9]{64}$/.test(report.contractHash)) errors.push('Report contractHash must be a SHA-256 hex digest.');
-  if (!isRecord(report.provenance) || !['controlled-fixture', 'local-adapter'].includes(report.provenance.kind) || typeof report.provenance.description !== 'string' || !isJsonValue(report.provenance)) errors.push('Report provenance is invalid.');
+  if (!isRecord(report.provenance) || !['controlled-fixture', 'local-adapter', 'json-snapshot'].includes(report.provenance.kind) || typeof report.provenance.description !== 'string' || !isJsonValue(report.provenance)) errors.push('Report provenance is invalid.');
   const contractValidation = validateContract(report.contract);
   errors.push(...contractValidation.errors.map(error => `Contract: ${error}`));
   for (const key of ['baseline', 'candidate']) {
@@ -219,7 +224,7 @@ function validateReportContents(report) {
     for (const key of ['baseline', 'candidate']) {
       if (!(result[key] === null || (isRecord(result[key]) && isJsonValue(result[key])))) {
         errors.push(`${scenario.id}: ${key} output must be a JSON object or null.`); outputOkay = false;
-      } else if (result[key] !== null && JSON.stringify(result[key]).length > 100000) {
+      } else if (result[key] !== null && jsonByteLength(result[key]) > MAX_OUTPUT_BYTES) {
         errors.push(`${scenario.id}: ${key} output exceeds 100 KB.`); outputOkay = false;
       }
     }
